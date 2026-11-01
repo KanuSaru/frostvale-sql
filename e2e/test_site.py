@@ -1,0 +1,204 @@
+"""Browser test: the real page against the real API, in both languages.
+
+    pip install -r backend/requirements.txt playwright && python -m playwright install chromium
+    python e2e/test_site.py
+
+It copies the season with dates moved around today (so it's live), starts the API
+with uvicorn and serves docs/ on port 5500. With --no-servers it assumes both are
+already running (API on 127.0.0.1:8000, site on localhost:5500).
+"""
+import html
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "backend"))
+from app.config import Settings  # noqa: E402
+from app.judge import Judge  # noqa: E402
+from app.seasons import load_seasons  # noqa: E402
+
+# Answers come from the private answer key (SEASON_SECRETS or backend/private), never from this file.
+_settings = Settings()
+SEASON = next(iter(load_seasons(_settings.seasons_dir, _settings.secrets_dir, _settings.season_secrets).values()))
+JUDGE = Judge(SEASON)
+
+
+def answer(cid, lang="en"):
+    return SEASON.solutions[lang][cid]
+
+
+def typed_in(cid, lang="en"):
+    rows = JUDGE.expected[(lang, "visible", cid)].rows
+    lit = lambda v: "NULL" if v is None else repr(v) if isinstance(v, (int, float)) else "'" + str(v).replace("'", "''") + "'"
+    return " UNION ALL ".join("SELECT " + ", ".join(lit(v) for v in row) for row in rows)
+
+
+def title(cid, lang="en"):
+    return SEASON.by_id[cid]["title"][lang]
+API = "http://127.0.0.1:8000"
+SITE = "http://localhost:5500/index.html"
+
+
+def call(method, path, body=None, token=None):
+    req = urllib.request.Request(API + path, method=method, data=json.dumps(body).encode() if body is not None else None)
+    req.add_header("Content-Type", "application/json")
+    if token:
+        req.add_header("Authorization", "Bearer " + token)
+    with urllib.request.urlopen(req) as res:
+        return json.loads(res.read())
+
+
+def wait_for(url, seconds=30):
+    for _ in range(seconds * 4):
+        try:
+            urllib.request.urlopen(url)
+            return
+        except Exception:
+            time.sleep(0.25)
+    raise RuntimeError(f"{url} didn't start")
+
+
+def start_servers(tmp: Path):
+    seasons = tmp / "seasons"
+    shutil.copytree(ROOT / "backend" / "seasons", seasons)
+    now = datetime.now(timezone.utc)
+    for meta_path in seasons.glob("*/season.json"):
+        meta = json.loads(meta_path.read_text())
+        meta["start"] = (now - timedelta(days=2)).isoformat()
+        meta["end"] = (now + timedelta(days=5)).isoformat()
+        meta_path.write_text(json.dumps(meta))
+    env = {**os.environ, "SEASONS_DIR": str(seasons), "DB_PATH": str(tmp / "e2e.db"), "ALLOWED_ORIGINS": "*"}
+    api = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--port", "8000"], cwd=ROOT / "backend", env=env)
+    site = subprocess.Popen([sys.executable, "-m", "http.server", "5500", "--directory", str(ROOT / "docs")],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    wait_for(API + "/api/health")
+    wait_for(SITE)
+    return [api, site]
+
+
+def run(shots: Path | None):
+    seasons = call("GET", "/api/seasons")
+    sid = seasons["current"]
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 400, "height": 900})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(SITE)
+        expect(page.locator("#caseTitle")).to_have_text(title(1))
+        expect(page.locator("#seasonPill")).to_have_text("Live")
+
+        # schema diagram and autocomplete
+        page.click("details.schema summary")
+        expect(page.locator(".dg-table")).to_have_count(8)
+        page.click("#sql")
+        page.keyboard.type("SELECT na")
+        expect(page.locator("#sqlSuggest")).to_be_visible()
+        expect(page.locator("#sqlSuggest li").first).to_contain_text("name")
+        page.keyboard.press("Enter")
+        expect(page.locator("#sql")).to_have_value("SELECT name")
+
+        # join and solve
+        page.fill("#aliasInput", "Erick")
+        page.fill("#schoolInput", "Unisimón")
+        page.click("#joinBtn")
+        expect(page.locator("#meView")).to_be_visible()
+        page.fill("#sql", "SELECT 1")
+        page.click("#submitBtn")
+        expect(page.locator("#verdict")).to_contain_text("Not yet.")
+        page.fill("#sql", answer(1))
+        page.click("#submitBtn")
+        expect(page.locator("#verdict")).to_contain_text("+100 points")
+        expect(page.locator("#verdict")).to_contain_text("First blood!")
+        expect(page.locator("#review")).to_be_visible()
+        expect(page.locator("#meStats")).to_contain_text("100")
+        if shots:
+            page.screenshot(path=str(shots / "e2e-solved.png"), full_page=True)
+
+        # typed-in answer fails the hidden check
+        page.click(".chip[data-i='12']")
+        page.fill("#sql", typed_in(13))
+        page.click("#submitBtn")
+        expect(page.locator("#verdict")).to_contain_text("Hidden check failed")
+
+        # paid hint
+        page.click(".chip[data-i='9']")
+        expect(page.locator("#hint2Btn")).to_have_text("Hint 2 · −75 pts")
+        page.click("#hint2Btn")
+        page.click("#hint2Yes")
+        expect(page.locator("#hint2Text")).to_have_text(html.unescape(re.sub(r"<[^>]+>", "", SEASON.hints["en"][10])))
+        expect(page.locator("#caseWorth")).to_contain_text("225")
+
+        # Spanish: its own database
+        page.click(".lang-switch button[data-lang=es]")
+        expect(page.locator("#caseTitle")).to_have_text(title(10, "es"))
+        page.click(".chip[data-i='1']")
+        page.fill("#sql", answer(2, "es"))
+        page.click("#submitBtn")
+        expect(page.locator("#verdict")).to_contain_text("¡Correcto!")
+        expect(page.locator(".dg-name").first).to_have_text(SEASON.tables["es"][0]["name"])
+        page.click(".lang-switch button[data-lang=en]")
+
+        # team
+        page.click("#tab-groups")
+        page.fill("#teamNameInput", "Null Pointers")
+        page.click("#teamCreate button[type=submit]")
+        expect(page.locator("#teamName")).to_have_text("Null Pointers")
+        team_code = page.locator("#teamCode").inner_text()
+        assert len(team_code) == 6
+
+        # class with a student who gets stuck
+        page.fill("#classNameInput", "SQL 8A")
+        page.click("#classCreate button[type=submit]")
+        expect(page.locator("#classTitle")).to_have_text("SQL 8A")
+        class_code = page.locator("#classCode").inner_text()
+        student = call("POST", "/api/players", {"alias": "Sofi"})["token"]
+        call("POST", "/api/classes/join", {"code": class_code}, student)
+        call("POST", f"/api/seasons/{sid}/submit", {"challenge_id": 1, "sql": "SELECT 1", "lang": "en"}, student)
+        page.click(".class-pill")
+        expect(page.locator("#progressTable")).to_contain_text("Sofi")
+        expect(page.locator("#progressTable .cell.stuck span[aria-hidden]").first).to_have_text("1")
+        if shots:
+            page.screenshot(path=str(shots / "e2e-groups.png"), full_page=True)
+        assert page.evaluate("document.documentElement.scrollWidth") <= 400, "groups tab scrolls sideways"
+
+        # solves count for a team only once you're on it: the teammate scores one
+        call("POST", "/api/teams/join", {"code": team_code}, student)
+        call("POST", f"/api/seasons/{sid}/submit", {"challenge_id": 1, "sql": answer(1), "lang": "en"}, student)
+
+        # leaderboards
+        page.click("#tab-leaderboard")
+        expect(page.locator("#boardBody")).to_contain_text("Erick")
+        page.click("#boardKind button[data-kind=teams]")
+        expect(page.locator("#boardBody")).to_contain_text("Null Pointers")
+
+        width = page.evaluate("document.documentElement.scrollWidth")
+        assert width <= 400, f"page scrolls sideways: {width}px"
+        assert not errors, errors
+        browser.close()
+    print("e2e ok")
+
+
+if __name__ == "__main__":
+    shots = Path(os.environ["E2E_SHOTS"]) if os.environ.get("E2E_SHOTS") else None
+    if "--no-servers" in sys.argv:
+        run(shots)
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            procs = start_servers(Path(tmp))
+            try:
+                run(shots)
+            finally:
+                for proc in procs:
+                    proc.terminate()

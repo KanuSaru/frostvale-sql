@@ -1,0 +1,741 @@
+"use strict";
+
+// ---------- settings ----------
+const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+const API = ((LOCAL && "http://127.0.0.1:8000") || (window.SHADOW_VALLEY_CONFIG && window.SHADOW_VALLEY_CONFIG.apiUrl) || "").replace(/\/$/, "");
+const KEYS = {
+  token: "shadow-valley-token", drafts: "shadow-valley-drafts", current: "shadow-valley-current",
+  lang: "shadow-valley-lang", season: "shadow-valley-season", kind: "shadow-valley-board",
+};
+const LANGS = ["en", "es"];
+const LOCALES = { en: "en-US", es: "es-CO" };
+
+const store = {
+  get(k, fallback) { try { const v = localStorage.getItem(k); return v === null ? fallback : JSON.parse(v); } catch (e) { return fallback; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ---------- language ----------
+const urlLang = new URLSearchParams(location.search).get("lang");
+let lang = LANGS.includes(urlLang) ? urlLang : (LANGS.includes(store.get(KEYS.lang, "")) ? store.get(KEYS.lang, "") : "en");
+
+function t(key, params = {}) {
+  const table = window.I18N[lang] || window.I18N.en;
+  const s = key in table ? table[key] : window.I18N.en[key];
+  return String(s).replace(/\{(\w+)\}/g, (_, k) => (k in params ? params[k] : `{${k}}`));
+}
+const L = obj => (obj && (obj[lang] || obj.en)) || "";
+const num = n => Number(n).toLocaleString(LOCALES[lang]);
+
+// ---------- state ----------
+let seasons = [], sid = null, season = null, clockOffset = 0, lastStateSeen = null;
+let levels = [], challenges = [], stats = { challenges: {}, totals: {} };
+let token = store.get(KEYS.token, null);
+let me = null, solved = new Set(), hintsUsed = new Set();
+let drafts = store.get(KEYS.drafts, {});
+let current = 0;
+let runner = null; // sql.js in a background worker, for Try
+let boardKind = store.get(KEYS.kind, "players") === "teams" ? "teams" : "players";
+const boards = { players: null, teams: null };
+let boardTime = null;
+const hint2Cache = {}, reviewCache = {};
+let openClassId = null, classData = null;
+let editor = null;
+let verdictSticky = false; // true while a Try/Submit result is on screen
+
+// ---------- API ----------
+async function api(path, { method = "GET", body } = {}) {
+  const headers = { "Content-Type": "application/json", "Accept-Language": lang };
+  if (token) headers.Authorization = "Bearer " + token;
+  let res;
+  try {
+    res = await fetch(API + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  } catch (e) {
+    throw Object.assign(new Error(t("offline")), { status: 0 });
+  }
+  let data = null;
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok) {
+    let msg = data && data.detail;
+    if (Array.isArray(msg)) msg = t("checkData", { msg: msg.map(d => d.msg).join("; ") });
+    throw Object.assign(new Error(msg || t("httpError", { status: res.status })), { status: res.status, code: data && data.code });
+  }
+  return data;
+}
+const sApi = (path, opts) => api(`/api/seasons/${encodeURIComponent(sid)}${path}`, opts);
+
+// ---------- static text ----------
+function applyStatic() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-html]").forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+  document.querySelectorAll("[data-i18n-aria]").forEach(el => { el.setAttribute("aria-label", t(el.dataset.i18nAria)); });
+  document.querySelectorAll(".lang-switch button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
+}
+
+function setLang(next) {
+  if (!LANGS.includes(next) || next === lang) return;
+  lang = next;
+  store.set(KEYS.lang, lang);
+  const url = new URL(location.href);
+  if (url.searchParams.has("lang")) { url.searchParams.set("lang", lang); history.replaceState(null, "", url); }
+  applyStatic();
+  renderSeasonPicker();
+  renderPlayer();
+  if (challenges.length) { editor.setSchema(L(season.schema).tables); loadChallenge(current); }
+  renderSchema();
+  renderBoard();
+  renderGroups();
+  tick();
+}
+document.querySelectorAll(".lang-switch button").forEach(b => { b.onclick = () => setLang(b.dataset.lang); });
+
+// ---------- season and clock ----------
+function serverNow() { return Date.now() + clockOffset; }
+function seasonState() {
+  if (!season) return null;
+  const now = serverNow();
+  if (now < Date.parse(season.season.start)) return "upcoming";
+  if (now > Date.parse(season.season.end)) return "closed";
+  return "active";
+}
+function fmtSpan(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+  const pad = n => String(n).padStart(2, "0");
+  return d > 0 ? `${d} ${t("days")} ${pad(h)} ${t("hours")} ${pad(m)} ${t("minutes")}` : `${pad(h)}:${pad(m)}:${pad(sec)}`;
+}
+function fmtDate(iso) {
+  return new Date(iso).toLocaleString(LOCALES[lang], { timeZone: "America/Bogota", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
+}
+function tick() {
+  const st = seasonState();
+  if (!st) return;
+  const pill = $("seasonPill");
+  pill.hidden = false;
+  pill.className = "pill " + st;
+  pill.textContent = t({ active: "stateActive", upcoming: "stateUpcoming", closed: "stateClosed" }[st]);
+  const s = season.season;
+  if (st === "active") $("countdown").textContent = t("endsIn", { span: fmtSpan(Date.parse(s.end) - serverNow()), date: fmtDate(s.end) });
+  else if (st === "upcoming") $("countdown").textContent = t("startsIn", { span: fmtSpan(Date.parse(s.start) - serverNow()), date: fmtDate(s.start) });
+  else $("countdown").textContent = t("ended");
+  if (lastStateSeen && lastStateSeen !== st) loadSeason(sid).catch(() => {});
+  lastStateSeen = st;
+}
+
+function renderSeasonPicker() {
+  if (!season) return;
+  $("seasonName").textContent = t("season", { name: L(season.season.name) });
+  const sel = $("seasonSelect");
+  sel.hidden = seasons.length < 2;
+  sel.innerHTML = seasons.map(s =>
+    `<option value="${esc(s.id)}"${s.id === sid ? " selected" : ""}>${esc(L(s.name))} · ${esc(t({ active: "stateActive", upcoming: "stateUpcoming", closed: "statePractice" }[s.state]))}</option>`
+  ).join("");
+}
+$("seasonSelect").onchange = e => { store.set(KEYS.season, e.target.value); loadSeason(e.target.value); };
+
+async function loadSeason(id) {
+  const data = await api(`/api/seasons/${encodeURIComponent(id)}`);
+  sid = id;
+  season = data;
+  levels = data.levels;
+  challenges = data.challenges;
+  stats = data.stats;
+  clockOffset = Date.parse(data.season.now) - Date.now();
+  lastStateSeen = seasonState();
+  current = Math.max(0, Math.min(store.get(KEYS.current, {})[sid] || 0, challenges.length - 1));
+  boards.players = boards.teams = null;
+  renderSeasonPicker();
+  editor.setSchema(L(season.schema).tables);
+  renderSchema();
+  loadChallenge(current);
+  tick();
+  await refreshMe();
+  loadBoard();
+  if (openClassId) loadClass(openClassId);
+}
+
+// ---------- player ----------
+function renderPlayer() {
+  $("joinView").hidden = !!me;
+  $("meView").hidden = !me;
+  if (!me) return;
+  $("meAlias").textContent = me.alias;
+  const bits = [];
+  if (me.school) bits.push(esc(me.school));
+  bits.push(`<b>${num(me.points)}</b> ${t("pts")}`);
+  bits.push(t("ofChallenges", { n: me.solved.length, total: challenges.length }));
+  bits.push(me.position ? t("rank", { n: me.position }) : t("noRank"));
+  if (me.first_bloods) bits.push(`<span class="fb-badge">${t("firstBloods", { n: me.first_bloods })}</span>`);
+  $("meStats").innerHTML = bits.join(" · ");
+  $("meLevels").innerHTML = me.by_level.map(lv => {
+    const level = levels.find(x => x.id === lv.level);
+    const pct = lv.total ? Math.round(lv.solved / lv.total * 100) : 0;
+    return `<div class="lv"><span class="lv-name">${esc(L(level ? level.name : { en: lv.level }))}</span>` +
+      `<span class="lv-bar"><i style="width:${pct}%"></i></span><span class="lv-n">${lv.solved}/${lv.total}</span></div>`;
+  }).join("");
+  $("meTeam").innerHTML = me.team
+    ? t("onTeam", { name: `<b>${esc(me.team.name)}</b>` })
+    : `${t("noTeam")} <button type="button" class="linkish" data-goto="groups">${t("findTeam")}</button>`;
+  if (!$("tokenBox").hidden) $("tokenIntro").textContent = t($("tokenBox").dataset.kind || "tokenShow");
+}
+
+async function refreshMe() {
+  if (!token || !sid) { me = null; solved = new Set(); hintsUsed = new Set(); renderPlayer(); renderLevels(); renderGroups(); return; }
+  try {
+    me = await sApi("/me");
+    solved = new Set(me.solved);
+    hintsUsed = new Set(me.hints);
+  } catch (e) {
+    if (e.status === 401 || e.status === 403) {
+      token = null; store.del(KEYS.token); me = null; solved = new Set(); hintsUsed = new Set();
+      $("joinMsg").textContent = e.message;
+    }
+  }
+  renderPlayer();
+  renderLevels();
+  renderGroups();
+  updateChallengeState();
+}
+
+function showToken(kind) {
+  $("tokenBox").dataset.kind = kind;
+  $("tokenIntro").textContent = t(kind);
+  $("tokenValue").textContent = token;
+  $("tokenBox").hidden = false;
+  $("showTokenBtn").hidden = true;
+}
+
+$("joinForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const alias = $("aliasInput").value.trim();
+  $("joinMsg").textContent = "";
+  if (alias.length < 3) { $("joinMsg").textContent = t("aliasShort"); $("aliasInput").focus(); return; }
+  $("joinBtn").disabled = true;
+  try {
+    const r = await api("/api/players", { method: "POST", body: { alias, school: $("schoolInput").value.trim() } });
+    token = r.token; store.set(KEYS.token, token);
+    await refreshMe();
+    showToken("tokenNew");
+  } catch (err) {
+    $("joinMsg").textContent = err.message;
+  } finally { $("joinBtn").disabled = false; }
+});
+
+$("codeForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const code = $("codeInput").value.trim();
+  if (!code) return;
+  const previous = token;
+  token = code;
+  try {
+    me = await sApi("/me");
+    store.set(KEYS.token, token);
+    $("codeMsg").textContent = "";
+    await refreshMe();
+  } catch (err) {
+    token = previous;
+    $("codeMsg").textContent = err.message;
+  }
+});
+$("haveCodeBtn").onclick = () => { $("joinForm").hidden = true; $("codeForm").hidden = false; $("codeInput").focus(); };
+$("backToJoinBtn").onclick = () => { $("codeForm").hidden = true; $("joinForm").hidden = false; $("aliasInput").focus(); };
+$("showTokenBtn").onclick = () => showToken("tokenShow");
+$("copyTokenBtn").onclick = () => copyText(token, $("copyTokenBtn"), $("tokenValue"), "copyCode");
+$("logoutBtn").onclick = () => confirmTwice($("logoutBtn"), "logout", "logoutConfirm", () => {
+  token = null; store.del(KEYS.token); me = null; solved = new Set(); hintsUsed = new Set();
+  openClassId = null; classData = null;
+  $("tokenBox").hidden = true; $("showTokenBtn").hidden = false;
+  renderPlayer(); renderLevels(); renderGroups(); updateChallengeState(); renderBoard();
+});
+
+// Small shared helpers for copy buttons and two-step confirmations.
+async function copyText(text, btn, selectable, labelKey) {
+  try { await navigator.clipboard.writeText(text); btn.textContent = t("copied"); }
+  catch (e) {
+    if (selectable) { const r = document.createRange(); r.selectNodeContents(selectable); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+    btn.textContent = t("selectToCopy");
+  }
+  setTimeout(() => { btn.textContent = t(labelKey); }, 2000);
+}
+function confirmTwice(btn, labelKey, confirmKey, action) {
+  if (btn.dataset.confirm !== "1") {
+    btn.dataset.confirm = "1";
+    btn.textContent = t(confirmKey);
+    setTimeout(() => { btn.dataset.confirm = ""; btn.textContent = t(labelKey); }, 5000);
+    return;
+  }
+  btn.dataset.confirm = "";
+  btn.textContent = t(labelKey);
+  action();
+}
+
+// ---------- challenges ----------
+const levelById = id => levels.find(lv => lv.id === id) || { name: { en: id }, points: 0 };
+const draftKey = c => `${sid}:${lang}:${c.id}`;
+const cur = () => challenges[current];
+
+function renderLevels() {
+  $("levels").innerHTML = levels.map(lv => {
+    const items = challenges.map((c, i) => [c, i]).filter(([c]) => c.level === lv.id);
+    if (!items.length) return "";
+    return `<div class="level"><h3>${esc(L(lv.name))} <span>· ${lv.points} ${t("pts")}</span></h3><div class="chips">${items.map(([c, i]) => {
+      const done = solved.has(c.id);
+      const label = t("challengeAria", { n: i + 1, title: L(c.title) }) + (done ? t("solvedAria") : "");
+      return `<button type="button" class="chip${done ? " done" : ""}${i === current ? " active" : ""}" data-i="${i}" aria-label="${esc(label)}">${i + 1}</button>`;
+    }).join("")}</div></div>`;
+  }).join("");
+  const n = challenges.filter(c => solved.has(c.id)).length;
+  $("progText").textContent = t("progress", { n, total: challenges.length });
+  $("progBar").style.width = (challenges.length ? n / challenges.length * 100 : 0) + "%";
+}
+
+function setVerdict(kind, html, sticky = true) {
+  verdictSticky = sticky;
+  const v = $("verdict");
+  v.className = "verdict " + kind;
+  v.querySelector(".mark").textContent = kind === "ok" ? "✓" : kind === "bad" ? "✗" : "…";
+  v.querySelector("div").innerHTML = `<p>${html}</p>`;
+}
+
+function defaultVerdict() {
+  const c = cur();
+  const st = seasonState();
+  if (solved.has(c.id)) return setVerdict("ok", t(st === "closed" ? "vSolvedPractice" : "vAlreadySolved"), false);
+  if (st === "upcoming") return setVerdict("info", t("vUpcoming"), false);
+  if (st === "closed") return setVerdict("info", t("vPractice"), false);
+  setVerdict("info", t(token ? "vDefault" : "vGuest"), false);
+}
+
+function renderStatsLine(c) {
+  const s = stats.challenges[String(c.id)] || { solvers: 0, attempters: 0, first_blood: null };
+  const closed = seasonState() === "closed";
+  let text;
+  if (!s.attempters) text = t(closed ? "statsNobodyClosed" : "statsNobody");
+  else text = t(closed ? "statsSolvedClosed" : "statsSolved", { s: s.solvers, a: s.attempters, pct: Math.round(s.solvers / s.attempters * 100) });
+  if (s.first_blood) text += ` · <span class="fb-badge">${t("firstBloodBy", { alias: esc(s.first_blood) })}</span>`;
+  $("caseStats").innerHTML = text;
+}
+
+function updateChallengeState() {
+  if (!challenges.length) return;
+  const c = cur();
+  const st = seasonState();
+  const cost = c.points - c.discounted;
+  const free = st === "closed" || solved.has(c.id) || hintsUsed.has(c.id);
+  $("hint2Btn").textContent = free ? t("hint2") : t("hint2Cost", { n: cost });
+  $("reviewBtn").hidden = !(st === "closed" || solved.has(c.id));
+  $("submitBtn").disabled = st === "upcoming";
+  $("caseWorth").textContent = hintsUsed.has(c.id) && !solved.has(c.id) && st !== "closed"
+    ? t("worthNow", { n: c.discounted }) : "";
+  if (!verdictSticky) defaultVerdict();
+  renderStatsLine(c);
+}
+
+function loadChallenge(i) {
+  if (!challenges.length) return;
+  current = Math.max(0, Math.min(i, challenges.length - 1));
+  const saved = store.get(KEYS.current, {}); saved[sid] = current; store.set(KEYS.current, saved);
+  const c = cur();
+  $("case").hidden = false;
+  $("caseMeta").textContent = t("caseMeta", { n: current + 1, total: challenges.length, level: L(levelById(c.level).name), points: c.points });
+  $("caseTitle").textContent = L(c.title);
+  $("caseConcepts").innerHTML = (c.concepts[lang] || c.concepts.en || []).map(x => `<span class="concept">${esc(x)}</span>`).join("");
+  $("casePrompt").innerHTML = L(c.prompt); // trusted content served by our own API
+  $("caseCols").textContent = L(c.columns);
+  $("caseOrder").textContent = t(c.ordered ? "orderMatters" : "orderFree");
+  editor.setValue(drafts[draftKey(c)] || "");
+  ["hint", "hint2", "hint2Confirm", "review", "results"].forEach(id => { $(id).hidden = true; });
+  $("hintText").innerHTML = L(c.hint);
+  verdictSticky = false;
+  updateChallengeState();
+  renderLevels();
+}
+
+function renderTable(target, columns, rows, total) {
+  const head = `<tr>${columns.map(c => `<th>${esc(c)}</th>`).join("")}</tr>`;
+  const body = rows.map(row => `<tr>${row.map(v => v === null ? `<td class="null">NULL</td>` : `<td>${esc(v)}</td>`).join("")}</tr>`).join("");
+  $(target + "Table").innerHTML = `<thead>${head}</thead><tbody>${body}</tbody>`;
+  $(target + "Head").textContent = t("resultHead", { n: total }) + (total > rows.length ? t("resultShown", { n: rows.length }) : "");
+  $(target).hidden = !columns.length;
+}
+
+async function tryLocal() {
+  if (!runner || $("tryBtn").disabled) return;
+  const sql = editor.getValue().trim();
+  if (!sql) { setVerdict("info", t("vEmpty")); return; }
+  const cid = cur().id;
+  $("tryBtn").disabled = true;
+  try {
+    const r = await runner.run(L(season.schema).sql, sql, { limit: 200, timeout: 3000 });
+    if (cur().id !== cid) return;
+    if (!r.ok) {
+      $("results").hidden = true;
+      setVerdict("bad", `<strong>${t("sqlError")}</strong> ${esc(r.error)}`);
+      return;
+    }
+    renderTable("results", r.columns, r.values, r.total);
+    setVerdict("info", r.columns.length ? t("vPreview") : t("vNoRowsLocal"));
+  } catch (e) {
+    $("results").hidden = true;
+    if (e.timeout) setVerdict("bad", `<strong>${t("sqlError")}</strong> ${t("tryTimeout")}`);
+    else tryUnavailable();
+  } finally {
+    $("tryBtn").disabled = !!$("tryNote").dataset.i18n;
+  }
+}
+
+function tryUnavailable() {
+  // data-i18n keeps the note translated if the language changes later
+  $("tryNote").dataset.i18n = "tryUnavailable";
+  $("tryNote").textContent = t("tryUnavailable");
+  $("tryBtn").disabled = true;
+}
+
+async function submit() {
+  const c = cur();
+  const sql = editor.getValue().trim();
+  if (!sql) { setVerdict("info", t("vEmpty")); return; }
+  if (!token) { setVerdict("info", t("vNeedJoin")); $("aliasInput").focus(); return; }
+  $("submitBtn").disabled = true;
+  try {
+    const r = await sApi("/submit", { method: "POST", body: { challenge_id: c.id, sql, lang } });
+    if (r.error) { $("results").hidden = true; setVerdict("bad", `<strong>${t("sqlError")}</strong> ${esc(r.message)}`); return; }
+    renderTable("results", r.columns, r.rows, r.total_rows);
+    if (!r.correct) {
+      setVerdict("bad", `<strong>${t(r.code === "hidden_mismatch" ? "hiddenCheck" : "notYet")}</strong> ${esc(r.message)}`);
+      return;
+    }
+    solved.add(c.id);
+    if (r.review) { (reviewCache[c.id] = reviewCache[c.id] || {})[lang] = r.review; }
+    const next = challenges.findIndex(x => !solved.has(x.id));
+    let html = `<strong>${esc(r.message)}</strong>`;
+    if (r.new_solve) html += " " + t("plusPoints", { n: r.points });
+    if (r.first_blood) html += ` <span class="fb-badge">${t("firstBloodYou")}</span>`;
+    html += next >= 0 ? ` <button type="button" id="nextBtn">${t("nextChallenge")}</button>` : " " + t("allDone");
+    setVerdict("ok", html);
+    const nb = $("nextBtn"); if (nb) nb.onclick = () => loadChallenge(next);
+    renderLevels();
+    showReview();
+    refreshStats();
+    refreshMe();
+    loadBoard();
+  } catch (e) {
+    setVerdict("bad", esc(e.message));
+  } finally { $("submitBtn").disabled = seasonState() === "upcoming"; }
+}
+
+// Hints: the first is free; during the season the second lowers this challenge's points.
+$("hintBtn").onclick = () => { $("hint").hidden = !$("hint").hidden; };
+$("hint2Btn").onclick = async () => {
+  const c = cur();
+  if (!$("hint2").hidden) { $("hint2").hidden = true; return; }
+  if (c.hint2) return showHint2(L(c.hint2), "");
+  if (!token) return showHint2("", t("hint2NeedJoin"));
+  if (solved.has(c.id) || hintsUsed.has(c.id)) return unlockHint2();
+  $("hint2ConfirmText").innerHTML = t("hint2Confirm", { cost: c.points - c.discounted, worth: c.discounted, points: c.points });
+  $("hint2Confirm").hidden = false;
+};
+$("hint2Yes").onclick = () => { $("hint2Confirm").hidden = true; unlockHint2(); };
+$("hint2No").onclick = () => { $("hint2Confirm").hidden = true; };
+
+function showHint2(text, note) {
+  $("hint2Text").innerHTML = text;
+  $("hint2Note").textContent = note;
+  $("hint2").hidden = false;
+}
+
+async function unlockHint2() {
+  const c = cur();
+  const cached = hint2Cache[c.id] && hint2Cache[c.id][lang];
+  if (cached) return showHint2(cached.hint, cached.note);
+  try {
+    const r = await sApi("/hints", { method: "POST", body: { challenge_id: c.id, lang } });
+    const note = r.cost ? t("hint2Paid", { n: c.discounted }) : "";
+    (hint2Cache[c.id] = hint2Cache[c.id] || {})[lang] = { hint: r.hint, note };
+    if (r.cost) hintsUsed.add(c.id);
+    showHint2(r.hint, note);
+    updateChallengeState();
+    $("hint2").hidden = false;
+  } catch (e) {
+    showHint2("", e.message);
+  }
+}
+
+// Explanation and reference solution, after solving or once the season ends.
+$("reviewBtn").onclick = () => { if (!$("review").hidden) { $("review").hidden = true; return; } showReview(); };
+async function showReview() {
+  const c = cur();
+  let data = c.explanation ? { explanation: L(c.explanation), solution: L(c.solution) } : reviewCache[c.id] && reviewCache[c.id][lang];
+  if (!data) {
+    try {
+      data = await sApi(`/challenges/${c.id}/review?lang=${lang}`);
+      (reviewCache[c.id] = reviewCache[c.id] || {})[lang] = data;
+    } catch (e) { return; }
+  }
+  if (cur().id !== c.id) return;
+  $("reviewText").innerHTML = data.explanation;
+  $("reviewSql").textContent = data.solution;
+  $("review").hidden = false;
+}
+$("useSol").onclick = () => {
+  editor.setValue($("reviewSql").textContent);
+  drafts[draftKey(cur())] = editor.getValue(); store.set(KEYS.drafts, drafts);
+  editor.focus();
+};
+
+$("levels").addEventListener("click", e => { const b = e.target.closest(".chip"); if (b) loadChallenge(+b.dataset.i); });
+$("submitBtn").onclick = submit;
+$("tryBtn").onclick = tryLocal;
+
+async function refreshStats() {
+  try { stats = await sApi("/stats"); if (challenges.length) renderStatsLine(cur()); } catch (e) {}
+}
+
+function renderSchema() {
+  if (!season) return;
+  const tables = L(season.schema).tables;
+  window.SVDiagram.render($("schemaDiagram"), tables, {
+    rows: n => t("rowsCount", { n }),
+    title: n => t("diagramTitle", { n }),
+  });
+  $("schemaNote").innerHTML = t("schemaNote");
+}
+
+// ---------- leaderboard ----------
+function renderSummary() {
+  const box = $("summary");
+  const s = season && season.summary;
+  box.hidden = !s;
+  if (!s) return;
+  const title = id => { const c = challenges.find(x => x.id === id); return c ? `#${challenges.indexOf(c) + 1} ${esc(L(c.title))}` : ""; };
+  const podium = s.players.map((p, i) =>
+    `<li class="podium-${i + 1}"><span class="place">${i + 1}</span><span class="who">${esc(p.alias)}</span><span class="pts">${num(p.points)} ${t("pts")}</span></li>`
+  ).join("");
+  const facts = [];
+  facts.push(t("summaryTotals", { players: num(s.totals.players), submissions: num(s.totals.submissions), solves: num(s.totals.solves) }));
+  if (s.teams.length) facts.push(t("summaryTeam", { name: `<b>${esc(s.teams[0].name)}</b>`, n: num(s.teams[0].points) }));
+  if (s.most_solved) facts.push(t("summaryMost", { title: title(s.most_solved.id), n: s.most_solved.solvers }));
+  if (s.hardest) facts.push(t("summaryHardest", { title: title(s.hardest.id), s: s.hardest.solvers, a: s.hardest.attempters }));
+  box.innerHTML = (podium ? `<ol class="podium">${podium}</ol>` : `<p>${t("boardEmpty")}</p>`) +
+    `<ul class="facts">${facts.map(f => `<li>${f}</li>`).join("")}</ul>`;
+}
+
+function renderBoard() {
+  const closed = seasonState() === "closed";
+  $("boardTitle").textContent = t(closed ? "finalStandings" : "tabLeaderboard");
+  document.querySelectorAll("#boardKind button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.kind === boardKind)));
+  renderSummary();
+  const rows = boards[boardKind];
+  const head = boardKind === "players"
+    ? `<tr><th>#</th><th>${t("colAlias")}</th><th>${t("colSchool")}</th><th class="num">${t("colSolved")}</th><th class="num">${t("colPoints")}</th></tr>`
+    : `<tr><th>#</th><th>${t("colTeam")}</th><th class="num">${t("colMembers")}</th><th class="num">${t("colSolved")}</th><th class="num">${t("colPoints")}</th></tr>`;
+  $("boardHead").innerHTML = head;
+  if (rows === null) { $("boardBody").innerHTML = `<tr><td colspan="5" class="empty">${t("loading")}</td></tr>`; return; }
+  if (!rows.length) {
+    $("boardBody").innerHTML = `<tr><td colspan="5" class="empty">${t(boardKind === "players" ? "boardEmpty" : "teamsEmpty")}</td></tr>`;
+    return;
+  }
+  $("boardBody").innerHTML = rows.map(r => {
+    const podium = r.position <= 3 ? "podium-" + r.position : "";
+    if (boardKind === "teams") {
+      const mine = me && me.team && me.team.name === r.name ? "mine" : "";
+      return `<tr class="${podium} ${mine}"><td class="pos">${r.position}</td><td class="alias">${esc(r.name)}</td><td class="num">${r.members}</td><td class="num">${r.solved}</td><td class="pts">${num(r.points)}</td></tr>`;
+    }
+    const mine = me && r.alias === me.alias ? "mine" : "";
+    const badges = (r.first_bloods ? ` <span class="fb-badge" title="${esc(t("firstBloods", { n: r.first_bloods }))}">${t("fbShort", { n: r.first_bloods })}</span>` : "") +
+      (r.team ? `<span class="team-tag">${esc(r.team)}</span>` : "");
+    return `<tr class="${podium} ${mine}"><td class="pos">${r.position}</td><td class="alias">${esc(r.alias)}${badges}</td><td class="uni">${esc(r.school || "—")}</td><td class="num">${r.solved}</td><td class="pts">${num(r.points)}</td></tr>`;
+  }).join("");
+  if (boardTime) $("boardUpdated").textContent = t("updated", { time: boardTime.toLocaleTimeString(LOCALES[lang], { hour: "numeric", minute: "2-digit" }) });
+}
+
+async function loadBoard() {
+  if (!sid) return;
+  try {
+    const data = await sApi(`/leaderboard?kind=${boardKind}`);
+    boards[boardKind] = data.rows; boardTime = new Date();
+    renderBoard();
+  } catch (e) {
+    $("boardUpdated").textContent = t("boardFail", { msg: e.message });
+  }
+}
+document.querySelectorAll("#boardKind button").forEach(b => {
+  b.onclick = () => { boardKind = b.dataset.kind; store.set(KEYS.kind, boardKind); renderBoard(); loadBoard(); };
+});
+
+// ---------- teams and classes ----------
+function renderGroups() {
+  const guest = !me;
+  $("groupsGuest").hidden = !guest;
+  $("teamCard").hidden = guest;
+  $("classCard").hidden = guest;
+  if (guest) return;
+
+  const team = me.team;
+  $("teamView").hidden = !team;
+  $("teamForms").hidden = !!team;
+  if (team) {
+    $("teamName").textContent = team.name;
+    $("teamCode").textContent = team.code;
+    $("teamMembers").innerHTML = team.members.map(m => `<li>${esc(m)}</li>`).join("") +
+      Array.from({ length: Math.max(0, team.max - team.members.length) }, () => `<li class="open">${t("openSeat")}</li>`).join("");
+    $("teamCount").textContent = t("teamCount", { n: team.members.length, max: team.max });
+  }
+
+  const classes = me.classes || [];
+  $("classList").innerHTML = classes.length
+    ? classes.map(c => `<button type="button" class="class-pill${c.id === openClassId ? " on" : ""}" data-class="${c.id}">${esc(c.name)}<small>${t(c.role === "owner" ? "roleOwner" : "roleMember")}</small></button>`).join("")
+    : `<p class="muted">${t("noClasses")}</p>`;
+  if (openClassId && !classes.some(c => c.id === openClassId)) { openClassId = null; classData = null; }
+  renderClass();
+}
+
+function groupError(target, e) { $(target).textContent = e.message; }
+
+$("teamCreate").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("teamMsg").textContent = "";
+  try { await api("/api/teams", { method: "POST", body: { name: $("teamNameInput").value } }); $("teamNameInput").value = ""; await refreshMe(); loadBoard(); }
+  catch (err) { groupError("teamMsg", err); }
+});
+$("teamJoin").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("teamMsg").textContent = "";
+  try { await api("/api/teams/join", { method: "POST", body: { code: $("teamCodeInput").value } }); $("teamCodeInput").value = ""; await refreshMe(); loadBoard(); }
+  catch (err) { groupError("teamMsg", err); }
+});
+$("teamLeave").onclick = () => confirmTwice($("teamLeave"), "leaveTeam", "leaveTeamConfirm", async () => {
+  try { await api("/api/teams/leave", { method: "POST" }); await refreshMe(); loadBoard(); } catch (err) { groupError("teamMsg", err); }
+});
+$("teamCopy").onclick = () => copyText(me.team.code, $("teamCopy"), $("teamCode"), "copy");
+
+$("classCreate").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("classMsg").textContent = "";
+  try {
+    const r = await api("/api/classes", { method: "POST", body: { name: $("classNameInput").value } });
+    $("classNameInput").value = ""; openClassId = r.class.id; await refreshMe(); loadClass(openClassId);
+  } catch (err) { groupError("classMsg", err); }
+});
+$("classJoin").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("classMsg").textContent = "";
+  try {
+    const r = await api("/api/classes/join", { method: "POST", body: { code: $("classCodeInput").value } });
+    $("classCodeInput").value = ""; openClassId = r.class.id; await refreshMe(); loadClass(openClassId);
+  } catch (err) { groupError("classMsg", err); }
+});
+$("classList").addEventListener("click", e => {
+  const b = e.target.closest("[data-class]");
+  if (!b) return;
+  openClassId = +b.dataset.class;
+  renderGroups();
+  loadClass(openClassId);
+});
+
+async function loadClass(id) {
+  try { classData = await sApi(`/classes/${id}`); }
+  catch (e) { classData = null; $("classMsg").textContent = e.message; }
+  renderClass();
+}
+
+function renderClass() {
+  const box = $("classView");
+  if (!classData || classData.class.id !== openClassId) { box.hidden = true; return; }
+  box.hidden = false;
+  const c = classData.class;
+  $("classTitle").textContent = c.name;
+  $("classCode").textContent = c.code;
+  $("classRole").textContent = t(c.role === "owner" ? "classOwnerNote" : "classMemberNote");
+  $("classLeave").hidden = c.role === "owner";
+  const rows = classData.leaderboard;
+  $("classBoard").innerHTML = rows.length
+    ? rows.map(r => `<tr><td class="pos">${r.position}</td><td class="alias">${esc(r.alias)}</td><td class="num">${r.solved}</td><td class="pts">${num(r.points)}</td><td class="num">${r.attempts}</td></tr>`).join("")
+    : `<tr><td colspan="5" class="empty">${t("classEmpty", { code: esc(c.code) })}</td></tr>`;
+
+  const prog = classData.progress;
+  $("classProgress").hidden = !prog;
+  if (!prog) return;
+  const ids = prog.challenges;
+  const head = `<tr><th>${t("colStudent")}</th>${ids.map((id, i) => `<th class="num" title="${esc(L((challenges.find(x => x.id === id) || {}).title || {}))}">${i + 1}</th>`).join("")}</tr>`;
+  const stuckRow = `<tr class="stuck-row"><th>${t("stuckRow")}</th>${ids.map(id => {
+    const n = prog.stuck[String(id)];
+    return `<td class="num${n ? " hot" : ""}">${n || ""}</td>`;
+  }).join("")}</tr>`;
+  const body = prog.rows.map(r => `<tr><th>${esc(r.alias)}</th>${ids.map(id => {
+    const cell = r.cells[String(id)];
+    const label = t("cell_" + cell.status, { n: cell.attempts }) + (cell.hint ? " · " + t("cellHint") : "");
+    const text = cell.status === "stuck" ? cell.attempts : cell.status === "solved" ? "✓" : "";
+    return `<td class="cell ${cell.status}${cell.hint ? " hinted" : ""}" title="${esc(label)}"><span class="sr">${esc(label)}</span><span aria-hidden="true">${text}</span></td>`;
+  }).join("")}</tr>`).join("");
+  $("progressTable").innerHTML = `<thead>${head}</thead><tbody>${stuckRow}${body}</tbody>`;
+}
+$("classCopy").onclick = () => copyText(classData.class.code, $("classCopy"), $("classCode"), "copy");
+$("classLeave").onclick = () => confirmTwice($("classLeave"), "leaveClass", "leaveClassConfirm", async () => {
+  try { await api(`/api/classes/${openClassId}/leave`, { method: "POST" }); openClassId = null; classData = null; await refreshMe(); }
+  catch (err) { groupError("classMsg", err); }
+});
+
+// ---------- tabs ----------
+const TABS = ["challenges", "leaderboard", "groups"];
+function showTab(name) {
+  if (!TABS.includes(name)) name = "challenges";
+  TABS.forEach(id => {
+    $(id).hidden = id !== name;
+    $("tab-" + id).setAttribute("aria-selected", String(id === name));
+  });
+  if (name === "leaderboard") loadBoard();
+  if (name === "challenges" && editor) editor.refresh();
+  if (location.hash !== "#" + name) history.replaceState(null, "", location.pathname + location.search + "#" + name);
+}
+TABS.forEach(id => { $("tab-" + id).onclick = () => showTab(id); });
+window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
+document.addEventListener("click", e => { const g = e.target.closest("[data-goto]"); if (g) showTab(g.dataset.goto); });
+
+// ---------- boot ----------
+function fatal(html) {
+  const f = $("fatal"); f.innerHTML = html; f.hidden = false;
+  $("countdown").textContent = ""; $("seasonPill").hidden = true;
+}
+
+async function boot() {
+  editor = window.SVEditor.create($("sql"), {
+    onChange: v => { if (challenges.length) { drafts[draftKey(cur())] = v; store.set(KEYS.drafts, drafts); } },
+    onRun: tryLocal,
+    labels: () => ({ table: t("acTable"), column: t("acColumn"), keyword: t("acKeyword"), function: t("acFunction") }),
+  });
+  applyStatic();
+  showTab(location.hash.slice(1) || "challenges");
+  if (!API) { fatal(t("noApi")); return; }
+  try {
+    const list = await api("/api/seasons");
+    seasons = list.seasons;
+    const saved = store.get(KEYS.season, null);
+    const pick = seasons.some(s => s.id === saved) ? saved : list.current;
+    await loadSeason(pick);
+  } catch (e) {
+    fatal(t("noServer", { msg: esc(e.message) }));
+    return;
+  }
+  setInterval(tick, 1000);
+  setInterval(() => {
+    if (document.hidden) return;
+    if (!$("leaderboard").hidden) loadBoard();
+    if (!$("challenges").hidden) refreshStats();
+  }, 30000);
+
+  try {
+    runner = window.SVSqlRunner.create();
+    runner.ready.then(() => { $("tryBtn").disabled = false; }, tryUnavailable);
+  } catch (e) {
+    tryUnavailable();
+  }
+}
+
+boot();

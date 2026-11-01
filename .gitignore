@@ -1,0 +1,15 @@
+# Answer keys (solutions, hidden data, paid hints, explanations): never commit them
+backend/private/
+solutions*.json
+
+# Local databases
+*.db
+*.db-wal
+*.db-shm
+
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.env
+.DS_Store

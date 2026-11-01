@@ -1,0 +1,177 @@
+# Shadow Valley SQL
+
+[English](README.md) · **Español**
+
+Un reto de SQL por temporadas: 15 casos sobre un pueblo embrujado, de un `SELECT` básico a `WITH RECURSIVE`, con clasificación en vivo, equipos y clases. Funciona completo en inglés y en español, base de datos incluida.
+
+- Frontend estático en `docs/` (GitHub Pages): un editor SQL con resaltado y autocompletado, un diagrama de la base de datos y [sql.js](https://sql.js.org) en un worker en segundo plano para probar consultas en el navegador (una consulta que pasa de 3 segundos se detiene en vez de congelar la página).
+- Backend FastAPI en `backend/` (Railway): califica cada envío en el servidor y guarda jugadores, equipos, clases y puntajes en SQLite o Postgres.
+
+Inspirado en la competencia *SELECT \* FROM Terror* de los capítulos CIS-IEEE Uninorte y Unisimón. Es un proyecto independiente.
+
+## Cómo funciona
+
+| Nivel | Retos | Puntos por reto | Con la pista 2 |
+|---|---|---|---|
+| Básico | 1–3 | 100 | 75 |
+| Intermedio | 4–9 | 200 | 150 |
+| Avanzado | 10–13 | 300 | 225 |
+| Experto | 14–15 | 500 | 375 |
+
+- **Puntaje.** Cada reto suma una vez. Los intentos fallidos no restan. Si hay empate, gana quien llegó primero a ese puntaje.
+- **Pistas.** La primera es gratis. La segunda es más específica y le quita el 25% a ese reto (se configura por temporada con `hint_penalty`).
+- **Verificación oculta.** Cada respuesta se ejecuta con los datos que ven los jugadores y con un segundo conjunto oculto con las mismas tablas. Solo cuenta si acierta en ambos, así que escribir el resultado a mano (`SELECT 'Barón Sanguino'`) no pasa.
+- **Retroalimentación.** Las respuestas incorrectas dicen qué falla sin revelar la respuesta: filas que faltan, filas de más, repetidas, columnas en otro orden, filas distintas o el orden.
+- **Después de resolver.** El jugador ve una explicación del concepto y una solución de referencia.
+- **Equipos.** Hasta cuatro jugadores (`TEAM_MAX_SIZE`) comparten un código. El equipo suma cada reto una vez, desde que lo resuelve un integrante estando en el equipo.
+- **Clases.** El profesor crea una clase y comparte el código. Los estudiantes ven la clasificación de la clase; el profesor además ve una tabla de quién resolvió cada reto, quién se atascó y quién usó la pista 2. Sirve durante la temporada y después, como práctica.
+- **Competencia.** Primera sangre para quien resuelve primero cada reto, porcentaje de acierto por reto, progreso por nivel y clasificación final con podio y estadísticas.
+- **Al cerrar la temporada.** Cada temporada queda en línea como práctica: las soluciones, las pistas pagas y las explicaciones se vuelven públicas, y las respuestas se califican sin sumar puntos.
+- No hay correo ni contraseña: al registrarse, cada jugador recibe un código de acceso.
+
+### Idiomas
+
+- La interfaz, los enunciados, las pistas, las explicaciones y los mensajes del servidor están en inglés (por defecto) y en español. El nombre del proyecto queda en inglés en los dos.
+- **Cada idioma tiene su propia base de datos.** Las mismas filas y las mismas respuestas, traducidas: en inglés se consulta `villagers`, `houses` y `'Cemetery'`; en español, `habitantes`, `casas` y `'Cementerio'`. Cada envío indica para qué idioma se escribió y se califica contra la respuesta de ese idioma.
+- Con `?lang=es` en la URL el sitio se abre en español. Los mensajes del servidor siguen `?lang=` o `Accept-Language`, y si no, quedan en inglés.
+
+## Temporadas
+
+Cada temporada es una carpeta en `backend/seasons/<id>/`:
+
+```
+season.json        nombres, fechas (con zona horaria), niveles, hint_penalty y los 15 enunciados públicos
+schema.en.sql      sentencias CREATE TABLE          schema.es.sql
+data.en.sql        las filas que ven los jugadores   data.es.sql
+```
+
+Su **clave de respuestas** es privada y nunca va al repositorio: `backend/private/<id>.json` (ignorado por git) en local, o la variable `SEASON_SECRETS` en producción. Contiene:
+
+```json
+{
+  "solutions":    {"en": {"1": "SELECT ..."}, "es": {...}},
+  "hidden_data":  {"en": "INSERT INTO ...", "es": "INSERT INTO ..."},
+  "hints":        {"en": {"1": "la pista paga"}, "es": {...}},
+  "explanations": {"en": {"1": "por qué funciona"}, "es": {...}},
+  "checks":       [{"lang": "es", "challenge": 11, "sql": "otra consulta correcta", "expect": "correct"}]
+}
+```
+
+`checks` es opcional: consultas extra que califican las pruebas, como otras soluciones correctas o respuestas incorrectas con la retroalimentación que deberían recibir (`order`, `missing_rows`, `hidden_mismatch`…). Van aquí y no en las pruebas, para que ninguna respuesta quede en el repositorio.
+
+Para una temporada nueva, agrega una carpeta con retos nuevos y su clave de respuestas, y corre las pruebas. Verifican que todo esté traducido, que los dos idiomas tengan las mismas filas, que cada respuesta de referencia devuelva filas y cambie entre los datos visibles y los ocultos, y que ningún orden esperado dependa de empates. Luego actualiza `SEASON_SECRETS`. El sitio abre la temporada activa, o la próxima, o la más reciente; cuando hay más de una aparece un selector.
+
+En los datos ocultos, conserva los nombres, lugares e ids que menciona un enunciado (aquí Conde Drácula, Lady Morgana, Calle del Cuervo 13), para que una consulta que los busque siga siendo correcta.
+
+## Estructura
+
+```
+backend/
+  app/
+    seasons.py   carga las carpetas de temporada y las claves de respuestas
+    judge.py     ejecuta consultas en SQLite aislado, con datos visibles y ocultos
+    service.py   las reglas del juego: puntaje, pistas, equipos, clases, estadísticas
+    store.py     almacenamiento, el mismo SQL en SQLite y Postgres
+    db.py        el adaptador SQLite / Postgres
+    main.py      rutas FastAPI (envoltorios delgados sobre service.py)
+    i18n.py      mensajes del servidor en inglés y español
+    config.py    variables de entorno
+  seasons/       una carpeta por temporada (pública)
+  private/       claves de respuestas (ignoradas por git)
+  tests/         test_core.py (biblioteca estándar) y test_api.py (pytest)
+  pack_secrets.py
+docs/            el sitio: index.html, styles.css, config.js, js/ (app, editor, diagrama, motor SQL, i18n)
+e2e/             prueba en navegador contra el API real
+```
+
+## Correr en local
+
+```bash
+cd backend
+mkdir -p private && cp /ruta/a/october-2026.json private/   # la clave de respuestas
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+python -m unittest tests.test_core   # reglas del juego
+pytest                               # rutas HTTP
+uvicorn app.main:app --reload
+```
+
+En otra terminal:
+
+```bash
+cd docs && python -m http.server 5500
+```
+
+Abre http://localhost:5500. En `localhost` el sitio apunta solo a `http://127.0.0.1:8000`. Para la prueba en navegador: `pip install playwright && python -m playwright install chromium && python e2e/test_site.py`.
+
+## Desplegar
+
+### 1. Backend en Railway
+
+1. **New Project → Deploy from GitHub repo** y elige este repo.
+2. En el servicio, **Settings → Root Directory**: `backend`. Railway detecta el `Dockerfile`.
+3. Almacenamiento, una de las dos:
+   - **SQLite (lo más simple):** **Volumes → New Volume** en `/data`, `DB_PATH=/data/shadow-valley.db` y una sola réplica.
+   - **Postgres (varias réplicas):** agrega una base Postgres al proyecto y pon su URL en `DATABASE_URL`. Las tablas se crean al arrancar.
+4. **Variables**:
+
+   | Variable | Valor |
+   |---|---|
+   | `SEASON_SECRETS` | la salida de `cd backend && python pack_secrets.py` (todas las claves, comprimidas en una línea) |
+   | `DB_PATH` o `DATABASE_URL` | ver el paso 3 |
+   | `ALLOWED_ORIGINS` | `https://kanusaru.github.io` |
+   | `ADMIN_TOKEN` | una cadena larga y aleatoria |
+   | `TEAM_MAX_SIZE` | opcional, por defecto `4` |
+   | `SUBMITS_PER_MINUTE`, `REGISTRATIONS_PER_HOUR`, `GROUP_ACTIONS_PER_HOUR` | límites opcionales, por defecto 15, 5 y 20 |
+
+5. **Settings → Networking → Generate Domain**. Comprueba `https://TU-DOMINIO/api/health`.
+
+Los límites de uso se guardan en la base de datos, así que se mantienen entre reinicios y réplicas.
+
+### 2. Frontend en GitHub Pages
+
+1. Pon la URL de Railway en `docs/config.js`.
+2. En GitHub: **Settings → Pages → Deploy from a branch**, rama `main`, carpeta `/docs`.
+3. El sitio queda en `https://kanusaru.github.io/shadow-valley-sql/`.
+
+### 3. Integración continua
+
+Agrega el secreto `SEASON_SECRETS` en **Settings → Secrets and variables → Actions**. Cada push corre las reglas del juego en SQLite y en Postgres, las pruebas de FastAPI y una prueba en navegador de la página real contra el API real.
+
+## Moderación
+
+Para suspender a un jugador (desaparece de las clasificaciones y estadísticas y no puede jugar):
+
+```bash
+curl -X POST https://TU-DOMINIO/api/admin/players/ALIAS/ban \
+  -H "X-Admin-Token: $ADMIN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"banned": true}'
+```
+
+Con `{"banned": false}` se reactiva.
+
+## API
+
+Las rutas marcadas con 🔑 requieren `Authorization: Bearer <código de acceso>`; (🔑) significa opcional. `{sid}` es el id de una temporada.
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| GET | `/api/health` | Estado del servicio |
+| GET | `/api/seasons` | Todas las temporadas con su estado, y cuál es la actual |
+| GET | `/api/seasons/{sid}` | Las dos bases con metadatos de tablas, enunciados, pistas gratis y estadísticas; al cerrar, también soluciones, pistas pagas, explicaciones y un resumen |
+| GET | `/api/seasons/{sid}/stats` | Quién resolvió, quién lo intentó y la primera sangre de cada reto |
+| GET | `/api/seasons/{sid}/leaderboard?kind=players\|teams` | Top 100 |
+| GET | `/api/seasons/{sid}/me` 🔑 | Puntos, puesto, retos resueltos, pistas usadas, progreso por nivel, equipo y clases |
+| POST | `/api/seasons/{sid}/submit` 🔑 | Califica `{challenge_id, sql, lang}` |
+| POST | `/api/seasons/{sid}/hints` (🔑) | La pista paga de `{challenge_id, lang}` |
+| GET | `/api/seasons/{sid}/challenges/{id}/review` (🔑) | Explicación y solución de referencia, al resolver o al cerrar la temporada |
+| GET | `/api/seasons/{sid}/classes/{id}` 🔑 | Clasificación de la clase; el profesor también recibe la tabla de progreso |
+| POST | `/api/players` | Registra `{alias, school}` y devuelve el código de acceso |
+| POST | `/api/teams` 🔑 · `/api/teams/join` 🔑 · `/api/teams/leave` 🔑 | Crear con `{name}`, unirse con `{code}`, salir |
+| POST | `/api/classes` 🔑 · `/api/classes/join` 🔑 · `/api/classes/{id}/leave` 🔑 | Crear con `{name}`, unirse con `{code}`, salir |
+
+Los errores llegan como `{"detail": "mensaje en el idioma del jugador", "code": "codigo_interno"}`. La documentación interactiva queda en `/docs` del backend.
+
+## Licencia
+
+MIT

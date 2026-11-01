@@ -1,5 +1,5 @@
 fastapi==0.115.6
 uvicorn[standard]==0.32.1
 # Only used when DATABASE_URL points to Postgres
-psycopg[binary]==3.2.3
-psycopg-pool==3.2.4
+psycopg[binary]>=3.2.10,<3.4
+psycopg-pool>=3.2.4,<3.4

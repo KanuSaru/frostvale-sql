@@ -1,4 +1,4 @@
-"""Shadow Valley API: HTTP routes over the game rules in service.py.
+"""Frostvale API: HTTP routes over the game rules in service.py.
 
 Every route is a thin wrapper; the logic and its tests live in service.py.
 Interactive docs are served at /docs.
@@ -52,7 +52,7 @@ def create_app(settings: Optional[Settings] = None, clock=None, game: Optional[G
     settings = settings or Settings()
     game = game or build_game(settings, clock)
 
-    app = FastAPI(title="Shadow Valley SQL", version="2.0.0")
+    app = FastAPI(title="Frostvale SQL", version="2.0.0")
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.allowed_origins,

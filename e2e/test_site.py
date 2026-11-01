@@ -101,7 +101,7 @@ def run(shots: Path | None):
 
         # schema diagram and autocomplete
         page.click("details.schema summary")
-        expect(page.locator(".dg-table")).to_have_count(8)
+        expect(page.locator(".dg-table")).to_have_count(10)
         page.click("#sql")
         page.keyboard.type("SELECT na")
         expect(page.locator("#sqlSuggest")).to_be_visible()
@@ -120,7 +120,7 @@ def run(shots: Path | None):
         page.fill("#sql", answer(1))
         page.click("#submitBtn")
         expect(page.locator("#verdict")).to_contain_text("+100 points")
-        expect(page.locator("#verdict")).to_contain_text("First blood!")
+        expect(page.locator("#verdict")).to_contain_text("First to solve it!")
         expect(page.locator("#review")).to_be_visible()
         expect(page.locator("#meStats")).to_contain_text("100")
         if shots:

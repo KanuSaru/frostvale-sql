@@ -1,0 +1,509 @@
+{
+  "id": "christmas-2026",
+  "name": {
+    "en": "Christmas 2026",
+    "es": "Navidad 2026"
+  },
+  "start": "2026-12-01T00:00:00-05:00",
+  "end": "2027-01-01T00:00:00-05:00",
+  "hint_penalty": 0.25,
+  "levels": [
+    {
+      "id": "basic",
+      "points": 100,
+      "name": {
+        "en": "Basic",
+        "es": "Básico"
+      }
+    },
+    {
+      "id": "intermediate",
+      "points": 200,
+      "name": {
+        "en": "Intermediate",
+        "es": "Intermedio"
+      }
+    },
+    {
+      "id": "advanced",
+      "points": 300,
+      "name": {
+        "en": "Advanced",
+        "es": "Avanzado"
+      }
+    },
+    {
+      "id": "expert",
+      "points": 500,
+      "name": {
+        "en": "Expert",
+        "es": "Experto"
+      }
+    }
+  ],
+  "schema": {
+    "en": "schema.en.sql",
+    "es": "schema.es.sql"
+  },
+  "data": {
+    "en": "data.en.sql",
+    "es": "data.es.sql"
+  },
+  "challenges": [
+    {
+      "id": 1,
+      "level": "basic",
+      "ordered": true,
+      "columns": {
+        "en": "name, age",
+        "es": "nombre, edad"
+      },
+      "concepts": {
+        "en": [
+          "WHERE",
+          "ORDER BY"
+        ],
+        "es": [
+          "WHERE",
+          "ORDER BY"
+        ]
+      },
+      "title": {
+        "en": "The workshop elders",
+        "es": "Los ancianos del taller"
+      },
+      "prompt": {
+        "en": "Show the <b>name</b> and <b>age</b> of every elf older than 300, from oldest to youngest.",
+        "es": "Muestra el <b>nombre</b> y la <b>edad</b> de los duendes con más de 300 años, del más viejo al más joven."
+      },
+      "hint": {
+        "en": "Filter the rows first, then sort what's left. Two clauses are enough.",
+        "es": "Primero filtra las filas y luego ordena lo que queda. Bastan dos cláusulas."
+      }
+    },
+    {
+      "id": 2,
+      "level": "basic",
+      "ordered": true,
+      "columns": {
+        "en": "name",
+        "es": "nombre"
+      },
+      "concepts": {
+        "en": [
+          "NULL"
+        ],
+        "es": [
+          "NULL"
+        ]
+      },
+      "title": {
+        "en": "Elves without a workbench",
+        "es": "Duendes sin mesa de trabajo"
+      },
+      "prompt": {
+        "en": "Some elves aren't assigned to any workshop. Return their <b>name</b> in alphabetical order.",
+        "es": "Algunos duendes no tienen taller asignado. Devuelve su <b>nombre</b> en orden alfabético."
+      },
+      "hint": {
+        "en": "A missing value isn't equal to anything, not even to another missing value.",
+        "es": "Un valor que falta no es igual a nada, ni siquiera a otro valor que falta."
+      }
+    },
+    {
+      "id": 3,
+      "level": "basic",
+      "ordered": true,
+      "columns": {
+        "en": "role, total",
+        "es": "rol, total"
+      },
+      "concepts": {
+        "en": [
+          "GROUP BY",
+          "COUNT"
+        ],
+        "es": [
+          "GROUP BY",
+          "COUNT"
+        ]
+      },
+      "title": {
+        "en": "Head count by role",
+        "es": "Censo por oficio"
+      },
+      "prompt": {
+        "en": "Count the elves in each <b>role</b>. Sort by count, highest first, and break ties by role name.",
+        "es": "Cuenta los duendes de cada <b>rol</b>. Ordena por cantidad, de mayor a menor, y desempata por el nombre del rol."
+      },
+      "hint": {
+        "en": "You want one row per role, with a number next to it.",
+        "es": "Quieres una fila por rol, con un número al lado."
+      }
+    },
+    {
+      "id": 4,
+      "level": "intermediate",
+      "ordered": true,
+      "columns": {
+        "en": "name, workshop",
+        "es": "nombre, taller"
+      },
+      "concepts": {
+        "en": [
+          "JOIN"
+        ],
+        "es": [
+          "JOIN"
+        ]
+      },
+      "title": {
+        "en": "The oldest workshops",
+        "es": "Los talleres más antiguos"
+      },
+      "prompt": {
+        "en": "List each elf's <b>name</b> and the name of their <b>workshop</b>, but only for workshops opened before 1900. Sort by elf name.",
+        "es": "Lista el <b>nombre</b> de cada duende y el nombre de su <b>taller</b>, solo para talleres fundados antes de 1900. Ordena por el nombre del duende."
+      },
+      "hint": {
+        "en": "The opening year lives in another table. Connect the two first.",
+        "es": "El año de fundación está en otra tabla. Conecta las dos primero."
+      }
+    },
+    {
+      "id": 5,
+      "level": "intermediate",
+      "ordered": true,
+      "columns": {
+        "en": "name",
+        "es": "nombre"
+      },
+      "concepts": {
+        "en": [
+          "LEFT JOIN"
+        ],
+        "es": [
+          "LEFT JOIN"
+        ]
+      },
+      "title": {
+        "en": "Toys nobody asked for",
+        "es": "Juguetes que nadie pidió"
+      },
+      "prompt": {
+        "en": "Which toys has no child ordered? Return their <b>name</b> in alphabetical order.",
+        "es": "¿Qué juguetes no ha pedido ningún niño? Devuelve su <b>nombre</b> en orden alfabético."
+      },
+      "hint": {
+        "en": "Keep every toy, even the ones with no matching order, then look for the gaps.",
+        "es": "Conserva todos los juguetes, incluso los que no tienen pedidos, y luego busca los huecos."
+      }
+    },
+    {
+      "id": 6,
+      "level": "intermediate",
+      "ordered": true,
+      "columns": {
+        "en": "workshop, total",
+        "es": "taller, total"
+      },
+      "concepts": {
+        "en": [
+          "JOIN",
+          "HAVING"
+        ],
+        "es": [
+          "JOIN",
+          "HAVING"
+        ]
+      },
+      "title": {
+        "en": "The busiest workshops",
+        "es": "Los talleres más ocupados"
+      },
+      "prompt": {
+        "en": "Which workshops build toys that were ordered more than 5 times in total? Return the <b>workshop</b> name and the <b>total</b> number of orders, highest first.",
+        "es": "¿Qué talleres fabrican juguetes que suman más de 5 pedidos? Devuelve el nombre del <b>taller</b> y el <b>total</b> de pedidos, de mayor a menor."
+      },
+      "hint": {
+        "en": "Walk from workshops to toys to orders, count per workshop, then filter the groups.",
+        "es": "Ve de talleres a juguetes a pedidos, cuenta por taller y luego filtra los grupos."
+      }
+    },
+    {
+      "id": 7,
+      "level": "intermediate",
+      "ordered": false,
+      "columns": {
+        "en": "name",
+        "es": "nombre"
+      },
+      "concepts": {
+        "en": [
+          "Subquery",
+          "AVG"
+        ],
+        "es": [
+          "Subconsulta",
+          "AVG"
+        ]
+      },
+      "title": {
+        "en": "Above-average cheer",
+        "es": "Alegría por encima del promedio"
+      },
+      "prompt": {
+        "en": "Return the <b>name</b> of every elf whose cheer is above the average cheer of all elves. Order doesn't matter.",
+        "es": "Devuelve el <b>nombre</b> de cada duende cuya alegría supera el promedio de alegría de todos los duendes. El orden no importa."
+      },
+      "hint": {
+        "en": "You need one number computed over the whole table, then compare each elf against it.",
+        "es": "Necesitas un número calculado sobre toda la tabla y luego comparar a cada duende con él."
+      }
+    },
+    {
+      "id": 8,
+      "level": "intermediate",
+      "ordered": true,
+      "columns": {
+        "en": "mood, total",
+        "es": "animo, total"
+      },
+      "concepts": {
+        "en": [
+          "CASE",
+          "GROUP BY"
+        ],
+        "es": [
+          "CASE",
+          "GROUP BY"
+        ]
+      },
+      "title": {
+        "en": "Mood report",
+        "es": "Informe de ánimo"
+      },
+      "prompt": {
+        "en": "Classify each elf by cheer: below 40 is <code>'grumpy'</code>, 40 to 74 is <code>'jolly'</code>, and 75 or more is <code>'merry'</code>. Count how many fall in each <b>mood</b>, highest total first.",
+        "es": "Clasifica a cada duende por su alegría: menos de 40 es <code>'gruñón'</code>, de 40 a 74 es <code>'alegre'</code>, y 75 o más es <code>'radiante'</code>. Cuenta cuántos hay en cada <b>animo</b>, del total más alto al más bajo."
+      },
+      "hint": {
+        "en": "Build the label first, then group by it.",
+        "es": "Primero construye la etiqueta y luego agrupa por ella."
+      }
+    },
+    {
+      "id": 9,
+      "level": "intermediate",
+      "ordered": false,
+      "columns": {
+        "en": "name",
+        "es": "nombre"
+      },
+      "concepts": {
+        "en": [
+          "NOT EXISTS"
+        ],
+        "es": [
+          "NOT EXISTS"
+        ]
+      },
+      "title": {
+        "en": "No magic required",
+        "es": "Sin magia"
+      },
+      "prompt": {
+        "en": "Which toys use <b>no</b> material of rarity <code>'magical'</code>? Return their <b>name</b>. A toy with no parts on file counts too. Order doesn't matter.",
+        "es": "¿Qué juguetes <b>no</b> usan ningún material de rareza <code>'mágica'</code>? Devuelve su <b>nombre</b>. Un juguete sin piezas registradas también cuenta. El orden no importa."
+      },
+      "hint": {
+        "en": "Look for toys where a certain kind of row doesn't exist.",
+        "es": "Busca juguetes para los que no existe cierto tipo de fila."
+      }
+    },
+    {
+      "id": 10,
+      "level": "advanced",
+      "ordered": true,
+      "columns": {
+        "en": "workshop, name, cheer",
+        "es": "taller, nombre, alegria"
+      },
+      "concepts": {
+        "en": [
+          "Window functions",
+          "ROW_NUMBER"
+        ],
+        "es": [
+          "Funciones de ventana",
+          "ROW_NUMBER"
+        ]
+      },
+      "title": {
+        "en": "Star of each workshop",
+        "es": "La estrella de cada taller"
+      },
+      "prompt": {
+        "en": "For each workshop, find its most cheerful elf. Return <b>workshop</b>, <b>name</b> and <b>cheer</b>, sorted by workshop.",
+        "es": "Para cada taller, encuentra a su duende más alegre. Devuelve <b>taller</b>, <b>nombre</b> y <b>alegria</b>, ordenado por taller."
+      },
+      "hint": {
+        "en": "Rank the elves inside each workshop, then keep the first of each.",
+        "es": "Ordena a los duendes dentro de cada taller y luego quédate con el primero de cada uno."
+      }
+    },
+    {
+      "id": 11,
+      "level": "advanced",
+      "ordered": true,
+      "columns": {
+        "en": "date, place, days",
+        "es": "fecha, lugar, dias"
+      },
+      "concepts": {
+        "en": [
+          "LAG",
+          "Dates"
+        ],
+        "es": [
+          "LAG",
+          "Fechas"
+        ]
+      },
+      "title": {
+        "en": "Vixen's practice log",
+        "es": "La bitácora de Pícara"
+      },
+      "prompt": {
+        "en": "For each practice flight of <b>Vixen</b>, show the <b>date</b>, the <b>place</b> and the <b>days</b> since her previous flight (the first one is <code>NULL</code>). Sort by date.",
+        "es": "Para cada vuelo de práctica de <b>Pícara</b>, muestra la <b>fecha</b>, el <b>lugar</b> y los <b>dias</b> desde su vuelo anterior (el primero es <code>NULL</code>). Ordena por fecha."
+      },
+      "hint": {
+        "en": "Each row needs a value from the row before it.",
+        "es": "Cada fila necesita un valor de la fila anterior."
+      }
+    },
+    {
+      "id": 12,
+      "level": "advanced",
+      "ordered": false,
+      "columns": {
+        "en": "country, city_1, city_2",
+        "es": "pais, ciudad_1, ciudad_2"
+      },
+      "concepts": {
+        "en": [
+          "Self-join"
+        ],
+        "es": [
+          "Self-join"
+        ]
+      },
+      "title": {
+        "en": "Neighbouring stops",
+        "es": "Paradas vecinas"
+      },
+      "prompt": {
+        "en": "List every pair of cities in the same country: <b>country</b>, <b>city_1</b> and <b>city_2</b>, where city_1 comes before city_2 alphabetically. Each pair appears once. Order doesn't matter.",
+        "es": "Lista cada pareja de ciudades del mismo país: <b>pais</b>, <b>ciudad_1</b> y <b>ciudad_2</b>, donde ciudad_1 va antes que ciudad_2 en orden alfabético. Cada pareja sale una sola vez. El orden no importa."
+      },
+      "hint": {
+        "en": "You're pairing the table with itself. Make sure each pair shows up only once.",
+        "es": "Estás emparejando la tabla consigo misma. Asegúrate de que cada pareja salga una sola vez."
+      }
+    },
+    {
+      "id": 13,
+      "level": "advanced",
+      "ordered": true,
+      "columns": {
+        "en": "name",
+        "es": "nombre"
+      },
+      "concepts": {
+        "en": [
+          "CTE",
+          "Filters"
+        ],
+        "es": [
+          "CTE",
+          "Filtros"
+        ]
+      },
+      "title": {
+        "en": "The midnight joyride",
+        "es": "El paseo de medianoche"
+      },
+      "prompt": {
+        "en": "On the night of <b>2026-12-13</b> someone took the sleigh for a joyride and left hoofprints on the Frozen Lake. The culprit flew a practice flight there that date, has a speed above 60, is older than 5 (younger reindeer can't pull the sleigh), and their trainer works in a workshop opened <b>after</b> 1900 (the old workshops were locked that night). Return the culprit's <b>name</b>.",
+        "es": "La noche del <b>2026-12-13</b> alguien sacó el trineo a pasear y dejó huellas en el Lago Helado. El culpable hizo un vuelo de práctica allí esa fecha, tiene velocidad mayor a 60, tiene más de 5 años (los renos más jóvenes no pueden tirar del trineo) y su entrenador trabaja en un taller fundado <b>después</b> de 1900 (los talleres viejos estaban cerrados esa noche). Devuelve el <b>nombre</b> del culpable."
+      },
+      "hint": {
+        "en": "Narrow it down in steps: who flew over the Frozen Lake that night, then who fits every other clue.",
+        "es": "Redúcelo por pasos: quién voló sobre el Lago Helado esa noche y luego quién cumple las demás pistas."
+      }
+    },
+    {
+      "id": 14,
+      "level": "expert",
+      "ordered": true,
+      "columns": {
+        "en": "name, generation",
+        "es": "nombre, generacion"
+      },
+      "concepts": {
+        "en": [
+          "WITH RECURSIVE",
+          "Trees"
+        ],
+        "es": [
+          "WITH RECURSIVE",
+          "Árboles"
+        ]
+      },
+      "title": {
+        "en": "The Grand Elf's apprentices",
+        "es": "Los aprendices del Gran Duende"
+      },
+      "prompt": {
+        "en": "The <code>mentor_id</code> column says who trained each elf. Find every apprentice of <b>Grand Elf Bartholomew</b>, direct or indirect, with their <b>generation</b> (1 = trained by him). Sort by generation, then by name.",
+        "es": "La columna <code>mentor_id</code> dice quién formó a cada duende. Encuentra a todos los aprendices del <b>Gran Duende Bartolomé</b>, directos o indirectos, con su <b>generacion</b> (1 = formado por él). Ordena por generación y luego por nombre."
+      },
+      "hint": {
+        "en": "Start with the elves the Grand Elf trained himself, then keep following <code>mentor_id</code> one level at a time.",
+        "es": "Empieza por los duendes que formó el Gran Duende y sigue <code>mentor_id</code> un nivel a la vez."
+      }
+    },
+    {
+      "id": 15,
+      "level": "expert",
+      "ordered": true,
+      "columns": {
+        "en": "city, hops",
+        "es": "ciudad, saltos"
+      },
+      "concepts": {
+        "en": [
+          "WITH RECURSIVE",
+          "Graphs"
+        ],
+        "es": [
+          "WITH RECURSIVE",
+          "Grafos"
+        ]
+      },
+      "title": {
+        "en": "The sleigh route",
+        "es": "La ruta del trineo"
+      },
+      "prompt": {
+        "en": "Sleigh routes are one-way (<code>from_city → to_city</code>) and some form loops. Starting from the <b>North Pole</b>, which cities can the sleigh reach? Return the <b>city</b> and the minimum number of <b>hops</b>, excluding the North Pole itself. Sort by hops, then by city.",
+        "es": "Las rutas del trineo son de un solo sentido (<code>desde_ciudad → hasta_ciudad</code>) y algunas forman ciclos. Saliendo del <b>Polo Norte</b>, ¿a qué ciudades puede llegar el trineo? Devuelve la <b>ciudad</b> y el número mínimo de <b>saltos</b>, sin contar el propio Polo Norte. Ordena por saltos y luego por ciudad."
+      },
+      "hint": {
+        "en": "Follow the routes step by step. Some loop back, so you need a way to stop.",
+        "es": "Sigue las rutas paso a paso. Algunas vuelven al inicio, así que necesitas una forma de parar."
+      }
+    }
+  ]
+}

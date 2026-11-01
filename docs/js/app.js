@@ -2,10 +2,10 @@
 
 // ---------- settings ----------
 const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
-const API = ((LOCAL && "http://127.0.0.1:8000") || (window.SHADOW_VALLEY_CONFIG && window.SHADOW_VALLEY_CONFIG.apiUrl) || "").replace(/\/$/, "");
+const API = ((LOCAL && "http://127.0.0.1:8000") || (window.FROSTVALE_CONFIG && window.FROSTVALE_CONFIG.apiUrl) || "").replace(/\/$/, "");
 const KEYS = {
-  token: "shadow-valley-token", drafts: "shadow-valley-drafts", current: "shadow-valley-current",
-  lang: "shadow-valley-lang", season: "shadow-valley-season", kind: "shadow-valley-board",
+  token: "frostvale-token", drafts: "frostvale-drafts", current: "frostvale-current",
+  lang: "frostvale-lang", season: "frostvale-season", kind: "frostvale-board",
 };
 const LANGS = ["en", "es"];
 const LOCALES = { en: "en-US", es: "es-CO" };
@@ -286,7 +286,7 @@ function renderLevels() {
     if (!items.length) return "";
     return `<div class="level"><h3>${esc(L(lv.name))} <span>· ${lv.points} ${t("pts")}</span></h3><div class="chips">${items.map(([c, i]) => {
       const done = solved.has(c.id);
-      const label = t("challengeAria", { n: i + 1, title: L(c.title) }) + (done ? t("solvedAria") : "");
+      const label = season.locked ? t("lockedChallenge", { n: i + 1 }) : t("challengeAria", { n: i + 1, title: L(c.title) }) + (done ? t("solvedAria") : "");
       return `<button type="button" class="chip${done ? " done" : ""}${i === current ? " active" : ""}" data-i="${i}" aria-label="${esc(label)}">${i + 1}</button>`;
     }).join("")}</div></div>`;
   }).join("");
@@ -313,6 +313,7 @@ function defaultVerdict() {
 }
 
 function renderStatsLine(c) {
+  if (season.locked) return;
   const s = stats.challenges[String(c.id)] || { solvers: 0, attempters: 0, first_blood: null };
   const closed = seasonState() === "closed";
   let text;
@@ -344,14 +345,23 @@ function loadChallenge(i) {
   const c = cur();
   $("case").hidden = false;
   $("caseMeta").textContent = t("caseMeta", { n: current + 1, total: challenges.length, level: L(levelById(c.level).name), points: c.points });
-  $("caseTitle").textContent = L(c.title);
-  $("caseConcepts").innerHTML = (c.concepts[lang] || c.concepts.en || []).map(x => `<span class="concept">${esc(x)}</span>`).join("");
-  $("casePrompt").innerHTML = L(c.prompt); // trusted content served by our own API
-  $("caseCols").textContent = L(c.columns);
-  $("caseOrder").textContent = t(c.ordered ? "orderMatters" : "orderFree");
+  // Before the season starts the server sends no statements: show when they open instead.
+  $("case").classList.toggle("locked", !!season.locked);
+  if (season.locked) {
+    $("caseTitle").textContent = t("lockedTitle", { date: fmtDate(season.season.start) });
+    $("caseConcepts").innerHTML = "";
+    $("casePrompt").innerHTML = t("lockedPrompt");
+    $("caseCols").textContent = $("caseOrder").textContent = "";
+  } else {
+    $("caseTitle").textContent = L(c.title);
+    $("caseConcepts").innerHTML = (c.concepts[lang] || c.concepts.en || []).map(x => `<span class="concept">${esc(x)}</span>`).join("");
+    $("casePrompt").innerHTML = L(c.prompt); // trusted content served by our own API
+    $("caseCols").textContent = L(c.columns);
+    $("caseOrder").textContent = t(c.ordered ? "orderMatters" : "orderFree");
+  }
   editor.setValue(drafts[draftKey(c)] || "");
   ["hint", "hint2", "hint2Confirm", "review", "results"].forEach(id => { $(id).hidden = true; });
-  $("hintText").innerHTML = L(c.hint);
+  $("hintText").innerHTML = season.locked ? "" : L(c.hint);
   verdictSticky = false;
   updateChallengeState();
   renderLevels();

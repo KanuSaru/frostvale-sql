@@ -31,8 +31,6 @@ html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   background: var(--night);
-  background-image: radial-gradient(ellipse 90% 42% at 50% -12%, rgba(77, 93, 69, .55) 0%, transparent 72%);
-  background-repeat: no-repeat;
   color: var(--snow);
   font-family: var(--font-body);
   font-size: 16px;
@@ -51,8 +49,8 @@ body {
 header { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 10px; }
 /* The one ambient motion on the page: light snow drifting behind the title. */
 header::before {
-  content: ""; position: absolute; inset: -28px -16px 0; z-index: -1; pointer-events: none;
-  /* Three layers, two flakes per tile, tile sizes that don't divide each other: no visible grid. */
+  content: ""; position: absolute; inset: -28px -16px auto; height: 130px; z-index: -1; pointer-events: none; /* stops above the intro text */
+  /* Flat dots, no fades: three layers, two flakes per tile, tile sizes that don't divide each other so no grid shows. */
   background-image:
     radial-gradient(circle at 18% 22%, rgba(238, 231, 212, .85) 0 1.5px, transparent 2.2px),
     radial-gradient(circle at 67% 71%, rgba(238, 231, 212, .7) 0 1.2px, transparent 1.9px),
@@ -61,8 +59,6 @@ header::before {
     radial-gradient(circle at 52% 41%, rgba(216, 183, 108, .4) 0 2px, transparent 2.8px),
     radial-gradient(circle at 9% 88%, rgba(216, 183, 108, .3) 0 1.6px, transparent 2.3px);
   background-size: 157px 157px, 157px 157px, 103px 103px, 103px 103px, 229px 229px, 229px 229px;
-  -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent 95%);
-  mask-image: linear-gradient(to bottom, #000 35%, transparent 95%);
   animation: snowfall 40s linear infinite;
 }
 @keyframes snowfall { to { background-position: 157px 314px, 157px 314px, -103px 206px, -103px 206px, 0 229px, 0 229px; } }
@@ -81,9 +77,8 @@ select {
 .stack { display: flex; flex-direction: column; gap: 10px; }
 h1 {
   font-family: var(--font-display); font-weight: 400; font-size: clamp(56px, 13vw, 96px); line-height: .9; margin: 0; letter-spacing: -.015em;
-  background: linear-gradient(180deg, var(--snow) 50%, var(--gold) 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  color: var(--snow);
 }
-@media (forced-colors: active) { h1 { background: none; color: CanvasText; } }
 .lede { color: var(--frost); margin: 0; max-width: 62ch; }
 .season { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; font-family: var(--font-code); font-size: 13px; color: var(--frost); font-variant-numeric: tabular-nums; }
 .pill { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; padding: 3px 9px; border-radius: 999px; border: 1px solid currentColor; }

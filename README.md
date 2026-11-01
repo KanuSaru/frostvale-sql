@@ -1,0 +1,177 @@
+# Shadow Valley SQL
+
+**English** · [Español](README.es.md)
+
+A seasonal SQL challenge: 15 cases in a haunted town, from a basic `SELECT` to `WITH RECURSIVE`, with a live leaderboard, teams and classes. It works fully in English and Spanish, database included.
+
+- Static frontend in `docs/` (GitHub Pages): a SQL editor with highlighting and autocomplete, a diagram of the database, and [sql.js](https://sql.js.org) in a background worker to try queries in the browser (a query that runs past 3 seconds is stopped instead of freezing the page).
+- FastAPI backend in `backend/` (Railway): grades every submission on the server and stores players, teams, classes and scores in SQLite or Postgres.
+
+Inspired by the *SELECT \* FROM Terror* competition run by the CIS-IEEE chapters at Uninorte and Unisimón. This is an independent project.
+
+## How it works
+
+| Level | Challenges | Points each | With hint 2 |
+|---|---|---|---|
+| Basic | 1–3 | 100 | 75 |
+| Intermediate | 4–9 | 200 | 150 |
+| Advanced | 10–13 | 300 | 225 |
+| Expert | 14–15 | 500 | 375 |
+
+- **Scoring.** Each challenge scores once. Failed attempts don't take points away. Ties go to whoever reached that score first.
+- **Hints.** The first hint is free. The second is more specific and takes 25% off that challenge (set per season with `hint_penalty`).
+- **Hidden check.** Every answer runs on the data players see and on a second, hidden dataset with the same tables. A query only counts if it's right on both, so typing the result in by hand (`SELECT 'Baron Sanguino'`) fails.
+- **Feedback.** Wrong answers say what's off without giving the answer away: missing rows, extra rows, duplicates, columns in the wrong order, rows that differ, or the order.
+- **After solving.** The player sees an explanation of the concept and a reference solution.
+- **Teams.** Up to four players (`TEAM_MAX_SIZE`) share one code. A team scores each challenge once, from the moment a member solves it while on the team.
+- **Classes.** A teacher creates a class and shares its code. Students get a class leaderboard; the teacher also gets a grid of who solved or got stuck on each challenge, and who used hint 2. It works during a season and afterwards, for practice.
+- **Competition.** First blood for the first solver of each challenge, solve rates per challenge, progress by level, and final standings with podium and season stats.
+- **After the season.** Each season stays online as practice: solutions, paid hints and explanations become public, and answers are graded but don't score.
+- No email or password: each player gets an access code when they sign up.
+
+### Languages
+
+- The interface, statements, hints, explanations and server messages exist in English (default) and Spanish. The project name stays in English in both.
+- **Each language has its own database.** Same rows and the same answers, translated: English players query `villagers`, `houses` and `'Cemetery'`; Spanish players query `habitantes`, `casas` and `'Cementerio'`. A submission says which language it was written for and is graded against that language's answer.
+- `?lang=es` in the URL opens the site in Spanish. Server messages follow `?lang=` or `Accept-Language`, and fall back to English.
+
+## Seasons
+
+Each season is a folder in `backend/seasons/<id>/`:
+
+```
+season.json        names, dates (with UTC offset), levels, hint_penalty and the 15 public statements
+schema.en.sql      CREATE TABLE statements          schema.es.sql
+data.en.sql        the rows players can see          data.es.sql
+```
+
+Its **answer key** is private and never goes in the repo: `backend/private/<id>.json` (git-ignored) locally, or the `SEASON_SECRETS` variable in production. It holds:
+
+```json
+{
+  "solutions":    {"en": {"1": "SELECT ..."}, "es": {...}},
+  "hidden_data":  {"en": "INSERT INTO ...", "es": "INSERT INTO ..."},
+  "hints":        {"en": {"1": "the paid hint"}, "es": {...}},
+  "explanations": {"en": {"1": "why it works"}, "es": {...}},
+  "checks":       [{"lang": "en", "challenge": 11, "sql": "another correct query", "expect": "correct"}]
+}
+```
+
+`checks` is optional: extra queries the tests grade, such as other correct solutions or wrong answers with the feedback they should get (`order`, `missing_rows`, `hidden_mismatch`…). Keep them here and not in the tests, so no answer ends up in the repo.
+
+To run a new season, add a folder with new challenges and its answer key, then run the tests. They check that every text is translated, that both languages have the same rows, that every reference answer returns rows and differs between the visible and hidden data, and that no expected order depends on ties. Then refresh `SEASON_SECRETS`. The site opens the active season, or the next one, or the most recent; a picker appears once there's more than one.
+
+Keep the names, places and ids that a statement mentions (here Count Dracula, Lady Morgana, 13 Raven Street) the same in the hidden data, so a query that looks them up stays correct.
+
+## Layout
+
+```
+backend/
+  app/
+    seasons.py   loads season folders and answer keys
+    judge.py     runs queries in isolated SQLite, on visible and hidden data
+    service.py   the game rules: scoring, hints, teams, classes, stats
+    store.py     storage, the same SQL on SQLite and Postgres
+    db.py        the SQLite / Postgres adapter
+    main.py      FastAPI routes (thin wrappers over service.py)
+    i18n.py      server messages in English and Spanish
+    config.py    environment variables
+  seasons/       one folder per season (public)
+  private/       answer keys (git-ignored)
+  tests/         test_core.py (standard library) and test_api.py (pytest)
+  pack_secrets.py
+docs/            the site: index.html, styles.css, config.js, js/ (app, editor, diagram, sql runner, i18n)
+e2e/             browser test against the real API
+```
+
+## Run locally
+
+```bash
+cd backend
+mkdir -p private && cp /path/to/october-2026.json private/   # the answer key
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+python -m unittest tests.test_core   # game rules
+pytest                               # HTTP routes
+uvicorn app.main:app --reload
+```
+
+In another terminal:
+
+```bash
+cd docs && python -m http.server 5500
+```
+
+Open http://localhost:5500. On `localhost` the site talks to `http://127.0.0.1:8000` automatically. For the browser test: `pip install playwright && python -m playwright install chromium && python e2e/test_site.py`.
+
+## Deploy
+
+### 1. Backend on Railway
+
+1. **New Project → Deploy from GitHub repo** and pick this repo.
+2. On the service, **Settings → Root Directory**: `backend`. Railway picks up the `Dockerfile`.
+3. Storage, one of the two:
+   - **SQLite (simplest):** **Volumes → New Volume** at `/data`, `DB_PATH=/data/shadow-valley.db`, and a single replica.
+   - **Postgres (several replicas):** add a Postgres database to the project and set `DATABASE_URL` to its URL. Tables are created on startup.
+4. **Variables**:
+
+   | Variable | Value |
+   |---|---|
+   | `SEASON_SECRETS` | the output of `cd backend && python pack_secrets.py` (every answer key, compressed into one line) |
+   | `DB_PATH` or `DATABASE_URL` | see step 3 |
+   | `ALLOWED_ORIGINS` | `https://kanusaru.github.io` |
+   | `ADMIN_TOKEN` | a long random string |
+   | `TEAM_MAX_SIZE` | optional, default `4` |
+   | `SUBMITS_PER_MINUTE`, `REGISTRATIONS_PER_HOUR`, `GROUP_ACTIONS_PER_HOUR` | optional limits, default 15, 5 and 20 |
+
+5. **Settings → Networking → Generate Domain**. Check `https://YOUR-DOMAIN/api/health`.
+
+Rate limits are stored in the database, so they hold across restarts and replicas.
+
+### 2. Frontend on GitHub Pages
+
+1. Put the Railway URL in `docs/config.js`.
+2. On GitHub: **Settings → Pages → Deploy from a branch**, branch `main`, folder `/docs`.
+3. The site goes live at `https://kanusaru.github.io/shadow-valley-sql/`.
+
+### 3. Continuous integration
+
+Add the `SEASON_SECRETS` secret under **Settings → Secrets and variables → Actions**. Every push then runs the game rules on SQLite and on Postgres, the FastAPI tests, and a browser test of the real page against the real API.
+
+## Moderation
+
+To suspend a player (they disappear from leaderboards and stats and can't play):
+
+```bash
+curl -X POST https://YOUR-DOMAIN/api/admin/players/ALIAS/ban \
+  -H "X-Admin-Token: $ADMIN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"banned": true}'
+```
+
+Send `{"banned": false}` to reinstate them.
+
+## API
+
+Routes marked 🔑 need `Authorization: Bearer <access code>`; (🔑) means optional. `{sid}` is a season id.
+
+| Method | Route | What it does |
+|---|---|---|
+| GET | `/api/health` | Service status |
+| GET | `/api/seasons` | Every season with its state, and which one is current |
+| GET | `/api/seasons/{sid}` | Both databases with table metadata, statements, free hints, stats; after the season, also solutions, paid hints, explanations and a summary |
+| GET | `/api/seasons/{sid}/stats` | Solvers, attempters and first blood per challenge |
+| GET | `/api/seasons/{sid}/leaderboard?kind=players\|teams` | Top 100 |
+| GET | `/api/seasons/{sid}/me` 🔑 | Points, rank, solved challenges, hints used, progress by level, team and classes |
+| POST | `/api/seasons/{sid}/submit` 🔑 | Grades `{challenge_id, sql, lang}` |
+| POST | `/api/seasons/{sid}/hints` (🔑) | The paid hint for `{challenge_id, lang}` |
+| GET | `/api/seasons/{sid}/challenges/{id}/review` (🔑) | Explanation and reference solution, once solved or after the season |
+| GET | `/api/seasons/{sid}/classes/{id}` 🔑 | Class leaderboard; the teacher also gets the progress grid |
+| POST | `/api/players` | Registers `{alias, school}` and returns the access code |
+| POST | `/api/teams` 🔑 · `/api/teams/join` 🔑 · `/api/teams/leave` 🔑 | Create with `{name}`, join with `{code}`, leave |
+| POST | `/api/classes` 🔑 · `/api/classes/join` 🔑 · `/api/classes/{id}/leave` 🔑 | Create with `{name}`, join with `{code}`, leave |
+
+Errors come back as `{"detail": "message in the player's language", "code": "machine_code"}`. Interactive docs are at the backend's `/docs`.
+
+## License
+
+MIT

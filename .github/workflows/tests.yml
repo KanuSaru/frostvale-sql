@@ -1,0 +1,59 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+# The answer keys live in the SEASON_SECRETS secret (Settings → Secrets and variables → Actions).
+# Get its value with: cd backend && python pack_secrets.py
+# Without it, the tests that need the answers are skipped and the browser test doesn't run.
+env:
+  SEASON_SECRETS: ${{ secrets.SEASON_SECRETS }}
+
+jobs:
+  backend:
+    name: Game rules and API
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - name: Rules on SQLite
+        run: python -m unittest tests.test_core -v
+      - name: Rules on Postgres
+        run: python -m unittest tests.test_core.GameTests tests.test_core.StoreTests -v
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      - name: FastAPI routes
+        run: pytest -q
+
+  browser:
+    name: Browser test
+    needs: backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        if: env.SEASON_SECRETS != ''
+        run: |
+          pip install -r backend/requirements.txt playwright==1.49.1
+          python -m playwright install --with-deps chromium
+      - name: Real page against the real API
+        if: env.SEASON_SECRETS != ''
+        run: python e2e/test_site.py

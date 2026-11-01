@@ -117,10 +117,13 @@ class Game:
 
     def season_payload(self, sid: str | None) -> dict:
         s = self.season(sid)
-        closed = s.state(self.clock()) == "closed"
+        state = s.state(self.clock())
+        closed, locked = state == "closed", state == "upcoming"
         challenges = []
         for c in s.challenges:
-            item = {k: c[k] for k in ("id", "level", "points", "ordered", "columns", "concepts", "title", "prompt", "hint")}
+            # Before the start only the shape of the season is public, so nobody gets a head start.
+            fields = ("id", "level", "points") if locked else ("id", "level", "points", "ordered", "columns", "concepts", "title", "prompt", "hint")
+            item = {k: c[k] for k in fields}
             item["discounted"] = self._discounted(s, c)
             if closed:  # the season is over: everything becomes practice material
                 item["solution"] = {lang: s.solutions[lang][c["id"]] for lang in LANGS}
@@ -133,6 +136,7 @@ class Game:
             "hint_penalty": s.hint_penalty,
             "schema": {lang: {"sql": s.visible_sql(lang), "tables": s.tables[lang]} for lang in LANGS},
             "challenges": challenges,
+            "locked": locked,
             "stats": self.stats(s.id),
         }
         if closed:
@@ -279,8 +283,11 @@ class Game:
         c = self._challenge(s, challenge_id)
         lang = _lang(lang)
         hint = s.hints[lang][c["id"]]
-        if s.state(self.clock()) == "closed":
+        state = s.state(self.clock())
+        if state == "closed":
             return {"hint": hint, "cost": 0}
+        if state == "upcoming":
+            raise ApiError(403, "season_pending", start=iso(s.start_ms))
         if player is None:
             raise ApiError(401, "need_auth")
         if c["id"] in self.store.correct_ids(s.id, player["id"]):

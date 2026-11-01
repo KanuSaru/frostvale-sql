@@ -1,0 +1,10 @@
+CREATE TABLE talleres (id INTEGER PRIMARY KEY, nombre TEXT, fundado INTEGER);
+CREATE TABLE duendes (id INTEGER PRIMARY KEY, nombre TEXT, rol TEXT, edad INTEGER, taller_id INTEGER REFERENCES talleres(id), mentor_id INTEGER REFERENCES duendes(id), alegria INTEGER);
+CREATE TABLE juguetes (id INTEGER PRIMARY KEY, nombre TEXT, categoria TEXT, taller_id INTEGER REFERENCES talleres(id), minutos INTEGER);
+CREATE TABLE materiales (id INTEGER PRIMARY KEY, nombre TEXT, rareza TEXT);
+CREATE TABLE piezas (juguete_id INTEGER REFERENCES juguetes(id), material_id INTEGER REFERENCES materiales(id), cantidad INTEGER);
+CREATE TABLE ciudades (id INTEGER PRIMARY KEY, nombre TEXT, pais TEXT);
+CREATE TABLE rutas (desde_ciudad INTEGER REFERENCES ciudades(id), hasta_ciudad INTEGER REFERENCES ciudades(id));
+CREATE TABLE pedidos (id INTEGER PRIMARY KEY, nino TEXT, ciudad_id INTEGER REFERENCES ciudades(id), juguete_id INTEGER REFERENCES juguetes(id));
+CREATE TABLE renos (id INTEGER PRIMARY KEY, nombre TEXT, edad INTEGER, velocidad INTEGER, entrenador_id INTEGER REFERENCES duendes(id));
+CREATE TABLE vuelos (id INTEGER PRIMARY KEY, reno_id INTEGER REFERENCES renos(id), fecha TEXT, lugar TEXT);

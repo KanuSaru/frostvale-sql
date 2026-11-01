@@ -1,8 +1,8 @@
-# Shadow Valley SQL
+# Frostvale SQL
 
 [English](README.md) · **Español**
 
-Un reto de SQL por temporadas: 15 casos sobre un pueblo embrujado, de un `SELECT` básico a `WITH RECURSIVE`, con clasificación en vivo, equipos y clases. Funciona completo en inglés y en español, base de datos incluida.
+Un reto de SQL navideño: 15 retos en el taller de Santa (duendes, juguetes, pedidos, renos y rutas del trineo), de un `SELECT` básico a `WITH RECURSIVE`, con clasificación en vivo, equipos y clases. Se juega cada año del **1 de diciembre a las 00:00 al 1 de enero a las 00:00, hora de Colombia (UTC−5)**. Funciona completo en inglés y en español, base de datos incluida.
 
 - Frontend estático en `docs/` (GitHub Pages): un editor SQL con resaltado y autocompletado, un diagrama de la base de datos y [sql.js](https://sql.js.org) en un worker en segundo plano para probar consultas en el navegador (una consulta que pasa de 3 segundos se detiene en vez de congelar la página).
 - Backend FastAPI en `backend/` (Railway): califica cada envío en el servidor y guarda jugadores, equipos, clases y puntajes en SQLite o Postgres.
@@ -20,20 +20,34 @@ Inspirado en la competencia *SELECT \* FROM Terror* de los capítulos CIS-IEEE U
 
 - **Puntaje.** Cada reto suma una vez. Los intentos fallidos no restan. Si hay empate, gana quien llegó primero a ese puntaje.
 - **Pistas.** La primera es gratis. La segunda es más específica y le quita el 25% a ese reto (se configura por temporada con `hint_penalty`).
-- **Verificación oculta.** Cada respuesta se ejecuta con los datos que ven los jugadores y con un segundo conjunto oculto con las mismas tablas. Solo cuenta si acierta en ambos, así que escribir el resultado a mano (`SELECT 'Barón Sanguino'`) no pasa.
+- **Verificación oculta.** Cada respuesta se ejecuta con los datos que ven los jugadores y con un segundo conjunto oculto con las mismas tablas. Solo cuenta si acierta en ambos, así que escribir el resultado a mano no pasa.
 - **Retroalimentación.** Las respuestas incorrectas dicen qué falla sin revelar la respuesta: filas que faltan, filas de más, repetidas, columnas en otro orden, filas distintas o el orden.
 - **Después de resolver.** El jugador ve una explicación del concepto y una solución de referencia.
 - **Equipos.** Hasta cuatro jugadores (`TEAM_MAX_SIZE`) comparten un código. El equipo suma cada reto una vez, desde que lo resuelve un integrante estando en el equipo.
 - **Clases.** El profesor crea una clase y comparte el código. Los estudiantes ven la clasificación de la clase; el profesor además ve una tabla de quién resolvió cada reto, quién se atascó y quién usó la pista 2. Sirve durante la temporada y después, como práctica.
-- **Competencia.** Primera sangre para quien resuelve primero cada reto, porcentaje de acierto por reto, progreso por nivel y clasificación final con podio y estadísticas.
+- **Competencia.** Una insignia para quien resuelve primero cada reto, porcentaje de acierto por reto, progreso por nivel y clasificación final con podio y estadísticas.
 - **Al cerrar la temporada.** Cada temporada queda en línea como práctica: las soluciones, las pistas pagas y las explicaciones se vuelven públicas, y las respuestas se califican sin sumar puntos.
 - No hay correo ni contraseña: al registrarse, cada jugador recibe un código de acceso.
 
 ### Idiomas
 
 - La interfaz, los enunciados, las pistas, las explicaciones y los mensajes del servidor están en inglés (por defecto) y en español. El nombre del proyecto queda en inglés en los dos.
-- **Cada idioma tiene su propia base de datos.** Las mismas filas y las mismas respuestas, traducidas: en inglés se consulta `villagers`, `houses` y `'Cemetery'`; en español, `habitantes`, `casas` y `'Cementerio'`. Cada envío indica para qué idioma se escribió y se califica contra la respuesta de ese idioma.
+- **Cada idioma tiene su propia base de datos.** Las mismas filas y las mismas respuestas, traducidas: en inglés se consulta `elves`, `toys` y `'Frozen Lake'`; en español, `duendes`, `juguetes` y `'Lago Helado'`. Cada envío indica para qué idioma se escribió y se califica contra la respuesta de ese idioma.
 - Con `?lang=es` en la URL el sitio se abre en español. Los mensajes del servidor siguen `?lang=` o `Accept-Language`, y si no, quedan en inglés.
+
+## Cada diciembre
+
+Cada Navidad es una temporada propia, con sus propios retos y su propia clasificación:
+
+| Carpeta de la temporada | Abre | Cierra |
+|---|---|---|
+| `christmas-2026` | 2026-12-01 00:00 (UTC−5) | 2027-01-01 00:00 (UTC−5) |
+| `christmas-2027` | 2027-12-01 00:00 (UTC−5) | 2028-01-01 00:00 (UTC−5) |
+
+- **Antes del 1 de diciembre** el sitio muestra la próxima temporada con una cuenta regresiva. Ya se puede crear la cuenta, leer los enunciados y probar consultas, pero los envíos abren al inicio.
+- **Durante diciembre** los envíos suman puntos y la clasificación está en vivo.
+- **Desde el 1 de enero** la temporada cierra: la clasificación final queda publicada, junto con las soluciones, las pistas pagas y las explicaciones. Queda como práctica: las respuestas se siguen calificando, pero no suman.
+- **El año siguiente** agrega una carpeta nueva con retos nuevos (ver abajo). Su clasificación empieza vacía, y los años anteriores quedan en el selector de temporada como práctica.
 
 ## Temporadas
 
@@ -61,7 +75,7 @@ Su **clave de respuestas** es privada y nunca va al repositorio: `backend/privat
 
 Para una temporada nueva, agrega una carpeta con retos nuevos y su clave de respuestas, y corre las pruebas. Verifican que todo esté traducido, que los dos idiomas tengan las mismas filas, que cada respuesta de referencia devuelva filas y cambie entre los datos visibles y los ocultos, y que ningún orden esperado dependa de empates. Luego actualiza `SEASON_SECRETS`. El sitio abre la temporada activa, o la próxima, o la más reciente; cuando hay más de una aparece un selector.
 
-En los datos ocultos, conserva los nombres, lugares e ids que menciona un enunciado (aquí Conde Drácula, Lady Morgana, Calle del Cuervo 13), para que una consulta que los busque siga siendo correcta.
+En los datos ocultos, conserva los nombres, lugares e ids que menciona un enunciado (aquí el Gran Duende Bartolomé, Pícara, el Polo Norte y el Lago Helado), para que una consulta que los busque siga siendo correcta.
 
 ## Estructura
 
@@ -88,7 +102,7 @@ e2e/             prueba en navegador contra el API real
 
 ```bash
 cd backend
-mkdir -p private && cp /ruta/a/october-2026.json private/   # la clave de respuestas
+mkdir -p private && cp /ruta/a/christmas-2026.json private/   # la clave de respuestas
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
 python -m unittest tests.test_core   # reglas del juego
@@ -111,7 +125,7 @@ Abre http://localhost:5500. En `localhost` el sitio apunta solo a `http://127.0.
 1. **New Project → Deploy from GitHub repo** y elige este repo.
 2. En el servicio, **Settings → Root Directory**: `backend`. Railway detecta el `Dockerfile`.
 3. Almacenamiento, una de las dos:
-   - **SQLite (lo más simple):** **Volumes → New Volume** en `/data`, `DB_PATH=/data/shadow-valley.db` y una sola réplica.
+   - **SQLite (lo más simple):** **Volumes → New Volume** en `/data`, `DB_PATH=/data/frostvale.db` y una sola réplica.
    - **Postgres (varias réplicas):** agrega una base Postgres al proyecto y pon su URL en `DATABASE_URL`. Las tablas se crean al arrancar.
 4. **Variables**:
 
@@ -132,7 +146,7 @@ Los límites de uso se guardan en la base de datos, así que se mantienen entre 
 
 1. Pon la URL de Railway en `docs/config.js`.
 2. En GitHub: **Settings → Pages → Deploy from a branch**, rama `main`, carpeta `/docs`.
-3. El sitio queda en `https://kanusaru.github.io/shadow-valley-sql/`.
+3. El sitio queda en `https://kanusaru.github.io/frostvale-sql/`.
 
 ### 3. Integración continua
 
@@ -159,7 +173,7 @@ Las rutas marcadas con 🔑 requieren `Authorization: Bearer <código de acceso>
 | GET | `/api/health` | Estado del servicio |
 | GET | `/api/seasons` | Todas las temporadas con su estado, y cuál es la actual |
 | GET | `/api/seasons/{sid}` | Las dos bases con metadatos de tablas, enunciados, pistas gratis y estadísticas; al cerrar, también soluciones, pistas pagas, explicaciones y un resumen |
-| GET | `/api/seasons/{sid}/stats` | Quién resolvió, quién lo intentó y la primera sangre de cada reto |
+| GET | `/api/seasons/{sid}/stats` | Quién resolvió, quién lo intentó y quién resolvió primero cada reto |
 | GET | `/api/seasons/{sid}/leaderboard?kind=players\|teams` | Top 100 |
 | GET | `/api/seasons/{sid}/me` 🔑 | Puntos, puesto, retos resueltos, pistas usadas, progreso por nivel, equipo y clases |
 | POST | `/api/seasons/{sid}/submit` 🔑 | Califica `{challenge_id, sql, lang}` |

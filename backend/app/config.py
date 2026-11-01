@@ -25,7 +25,7 @@ class Settings:
     season_secrets: str = field(default_factory=lambda: os.getenv("SEASON_SECRETS", ""))
     # Storage: Postgres when DATABASE_URL is set, otherwise a SQLite file
     database_url: str = field(default_factory=lambda: os.getenv("DATABASE_URL", "").strip())
-    db_path: str = field(default_factory=lambda: _env("DB_PATH", str(BACKEND_DIR / "shadow-valley.db")))
+    db_path: str = field(default_factory=lambda: _env("DB_PATH", str(BACKEND_DIR / "frostvale.db")))
     # Web
     allowed_origins: list[str] = field(
         default_factory=lambda: [o.strip() for o in _env("ALLOWED_ORIGINS", "*").split(",") if o.strip()]

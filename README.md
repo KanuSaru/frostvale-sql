@@ -1,8 +1,8 @@
-# Shadow Valley SQL
+# Frostvale SQL
 
 **English** · [Español](README.es.md)
 
-A seasonal SQL challenge: 15 cases in a haunted town, from a basic `SELECT` to `WITH RECURSIVE`, with a live leaderboard, teams and classes. It works fully in English and Spanish, database included.
+A Christmas SQL challenge: 15 challenges set in Santa's workshop (elves, toys, gift orders, reindeer and sleigh routes), from a basic `SELECT` to `WITH RECURSIVE`, with a live leaderboard, teams and classes. It runs every year from **December 1 at 00:00 to January 1 at 00:00, Colombia time (UTC−5)**. It works fully in English and Spanish, database included.
 
 - Static frontend in `docs/` (GitHub Pages): a SQL editor with highlighting and autocomplete, a diagram of the database, and [sql.js](https://sql.js.org) in a background worker to try queries in the browser (a query that runs past 3 seconds is stopped instead of freezing the page).
 - FastAPI backend in `backend/` (Railway): grades every submission on the server and stores players, teams, classes and scores in SQLite or Postgres.
@@ -20,20 +20,34 @@ Inspired by the *SELECT \* FROM Terror* competition run by the CIS-IEEE chapters
 
 - **Scoring.** Each challenge scores once. Failed attempts don't take points away. Ties go to whoever reached that score first.
 - **Hints.** The first hint is free. The second is more specific and takes 25% off that challenge (set per season with `hint_penalty`).
-- **Hidden check.** Every answer runs on the data players see and on a second, hidden dataset with the same tables. A query only counts if it's right on both, so typing the result in by hand (`SELECT 'Baron Sanguino'`) fails.
+- **Hidden check.** Every answer runs on the data players see and on a second, hidden dataset with the same tables. A query only counts if it's right on both, so typing the result in by hand fails.
 - **Feedback.** Wrong answers say what's off without giving the answer away: missing rows, extra rows, duplicates, columns in the wrong order, rows that differ, or the order.
 - **After solving.** The player sees an explanation of the concept and a reference solution.
 - **Teams.** Up to four players (`TEAM_MAX_SIZE`) share one code. A team scores each challenge once, from the moment a member solves it while on the team.
 - **Classes.** A teacher creates a class and shares its code. Students get a class leaderboard; the teacher also gets a grid of who solved or got stuck on each challenge, and who used hint 2. It works during a season and afterwards, for practice.
-- **Competition.** First blood for the first solver of each challenge, solve rates per challenge, progress by level, and final standings with podium and season stats.
+- **Competition.** A badge for the first player to solve each challenge, solve rates per challenge, progress by level, and final standings with podium and season stats.
 - **After the season.** Each season stays online as practice: solutions, paid hints and explanations become public, and answers are graded but don't score.
 - No email or password: each player gets an access code when they sign up.
 
 ### Languages
 
 - The interface, statements, hints, explanations and server messages exist in English (default) and Spanish. The project name stays in English in both.
-- **Each language has its own database.** Same rows and the same answers, translated: English players query `villagers`, `houses` and `'Cemetery'`; Spanish players query `habitantes`, `casas` and `'Cementerio'`. A submission says which language it was written for and is graded against that language's answer.
+- **Each language has its own database.** Same rows and the same answers, translated: English players query `elves`, `toys` and `'Frozen Lake'`; Spanish players query `duendes`, `juguetes` and `'Lago Helado'`. A submission says which language it was written for and is graded against that language's answer.
 - `?lang=es` in the URL opens the site in Spanish. Server messages follow `?lang=` or `Accept-Language`, and fall back to English.
+
+## Every December
+
+Each Christmas is its own season, with its own challenges and its own leaderboard:
+
+| Season folder | Opens | Closes |
+|---|---|---|
+| `christmas-2026` | 2026-12-01 00:00 (UTC−5) | 2027-01-01 00:00 (UTC−5) |
+| `christmas-2027` | 2027-12-01 00:00 (UTC−5) | 2028-01-01 00:00 (UTC−5) |
+
+- **Before December 1** the site shows the upcoming season with a countdown. Players can sign up, read the statements and try queries, but submissions open at the start.
+- **During December** submissions score and the leaderboard is live.
+- **From January 1** the season closes: the final standings stay up, and its solutions, paid hints and explanations are published. It becomes practice: answers are still graded, but they don't score.
+- **Next year** add a new folder with new challenges (see below). Its leaderboard starts empty, and past years stay in the season picker as practice.
 
 ## Seasons
 
@@ -61,7 +75,7 @@ Its **answer key** is private and never goes in the repo: `backend/private/<id>.
 
 To run a new season, add a folder with new challenges and its answer key, then run the tests. They check that every text is translated, that both languages have the same rows, that every reference answer returns rows and differs between the visible and hidden data, and that no expected order depends on ties. Then refresh `SEASON_SECRETS`. The site opens the active season, or the next one, or the most recent; a picker appears once there's more than one.
 
-Keep the names, places and ids that a statement mentions (here Count Dracula, Lady Morgana, 13 Raven Street) the same in the hidden data, so a query that looks them up stays correct.
+Keep the names, places and ids that a statement mentions (here Grand Elf Bartholomew, Vixen, the North Pole and the Frozen Lake) the same in the hidden data, so a query that looks them up stays correct.
 
 ## Layout
 
@@ -88,7 +102,7 @@ e2e/             browser test against the real API
 
 ```bash
 cd backend
-mkdir -p private && cp /path/to/october-2026.json private/   # the answer key
+mkdir -p private && cp /path/to/christmas-2026.json private/   # the answer key
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
 python -m unittest tests.test_core   # game rules
@@ -111,7 +125,7 @@ Open http://localhost:5500. On `localhost` the site talks to `http://127.0.0.1:8
 1. **New Project → Deploy from GitHub repo** and pick this repo.
 2. On the service, **Settings → Root Directory**: `backend`. Railway picks up the `Dockerfile`.
 3. Storage, one of the two:
-   - **SQLite (simplest):** **Volumes → New Volume** at `/data`, `DB_PATH=/data/shadow-valley.db`, and a single replica.
+   - **SQLite (simplest):** **Volumes → New Volume** at `/data`, `DB_PATH=/data/frostvale.db`, and a single replica.
    - **Postgres (several replicas):** add a Postgres database to the project and set `DATABASE_URL` to its URL. Tables are created on startup.
 4. **Variables**:
 
@@ -132,7 +146,7 @@ Rate limits are stored in the database, so they hold across restarts and replica
 
 1. Put the Railway URL in `docs/config.js`.
 2. On GitHub: **Settings → Pages → Deploy from a branch**, branch `main`, folder `/docs`.
-3. The site goes live at `https://kanusaru.github.io/shadow-valley-sql/`.
+3. The site goes live at `https://kanusaru.github.io/frostvale-sql/`.
 
 ### 3. Continuous integration
 
@@ -159,7 +173,7 @@ Routes marked 🔑 need `Authorization: Bearer <access code>`; (🔑) means opti
 | GET | `/api/health` | Service status |
 | GET | `/api/seasons` | Every season with its state, and which one is current |
 | GET | `/api/seasons/{sid}` | Both databases with table metadata, statements, free hints, stats; after the season, also solutions, paid hints, explanations and a summary |
-| GET | `/api/seasons/{sid}/stats` | Solvers, attempters and first blood per challenge |
+| GET | `/api/seasons/{sid}/stats` | Solvers, attempters and the first solver of each challenge |
 | GET | `/api/seasons/{sid}/leaderboard?kind=players\|teams` | Top 100 |
 | GET | `/api/seasons/{sid}/me` 🔑 | Points, rank, solved challenges, hints used, progress by level, team and classes |
 | POST | `/api/seasons/{sid}/submit` 🔑 | Grades `{challenge_id, sql, lang}` |

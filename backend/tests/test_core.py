@@ -135,9 +135,9 @@ class SeasonContentTests(unittest.TestCase):
 
     def test_schema_metadata_lists_foreign_keys(self):
         tables = {tb["name"]: tb for tb in SEASON.tables["en"]}
-        refs = {c["name"]: c["ref"] for c in tables["villagers"]["columns"]}
-        self.assertEqual(refs["house_id"], {"table": "houses", "column": "id"})
-        self.assertEqual(refs["turned_by"], {"table": "villagers", "column": "id"})
+        refs = {c["name"]: c["ref"] for c in tables["elves"]["columns"]}
+        self.assertEqual(refs["workshop_id"], {"table": "workshops", "column": "id"})
+        self.assertEqual(refs["mentor_id"], {"table": "elves", "column": "id"})
 
 
 class MessageTests(unittest.TestCase):
@@ -272,7 +272,7 @@ class GameTests(unittest.TestCase):
         for secret in ("solution", "hint2", "explanation"):
             self.assertNotIn(secret, first)
         self.assertEqual(first["discounted"], 75)
-        self.assertIn("CREATE TABLE habitantes", payload["schema"]["es"]["sql"])
+        self.assertIn("CREATE TABLE duendes", payload["schema"]["es"]["sql"])
         self.assertNotIn("summary", payload)
 
     def test_closed_season_is_practice(self):
@@ -296,6 +296,19 @@ class GameTests(unittest.TestCase):
         self.clock.now = SEASON.start_ms - DAY
         ana = self.join("Ana")
         self.assertApiError("season_pending", self.solve, ana, 1)
+
+    def test_statements_stay_hidden_until_the_start(self):
+        self.clock.now = SEASON.start_ms - DAY
+        ana = self.join("Ana")
+        payload = self.game.season_payload(None)
+        self.assertTrue(payload["locked"])
+        self.assertEqual(set(payload["challenges"][0]), {"id", "level", "points", "discounted"})
+        self.assertIn("CREATE TABLE elves", payload["schema"]["en"]["sql"])  # the sandbox is open
+        self.assertApiError("season_pending", self.game.unlock_hint, ana, None, 1, "en")
+        self.clock.now = SEASON.start_ms + 1
+        payload = self.game.season_payload(None)
+        self.assertFalse(payload["locked"])
+        self.assertIn("prompt", payload["challenges"][0])
 
     def test_unknown_season_and_challenge(self):
         ana = self.join("Ana")
@@ -396,10 +409,10 @@ class GameTests(unittest.TestCase):
     def test_teams(self):
         ana, beto, caro, dani = (self.join(n) for n in ("Ana", "Beto", "Caro", "Dani"))
         self.solve(ana, 1)  # before joining a team: doesn't count for it
-        team = self.game.create_team(ana, "Query  Witches")["team"]
-        self.assertEqual(team["name"], "Query Witches")
+        team = self.game.create_team(ana, "Query  Elves")["team"]
+        self.assertEqual(team["name"], "Query Elves")
         self.assertEqual(len(team["code"]), 6)
-        self.assertApiError("team_name_taken", self.game.create_team, beto, "query witches")
+        self.assertApiError("team_name_taken", self.game.create_team, beto, "query elves")
         self.assertApiError("already_in_team", self.game.create_team, ana, "Another")
         self.assertApiError("team_code_invalid", self.game.join_team, beto, "ZZZZZZ")
         code = team["code"]
@@ -415,8 +428,8 @@ class GameTests(unittest.TestCase):
         teams = self.game.leaderboard(None, "teams")["rows"]
         self.assertEqual(len(teams), 1)
         self.assertEqual((teams[0]["name"], teams[0]["points"], teams[0]["solved"], teams[0]["members"]),
-                         ("Query Witches", 175, 2, 3))
-        self.assertEqual(self.game.leaderboard(None)["rows"][0]["team"], "Query Witches")
+                         ("Query Elves", 175, 2, 3))
+        self.assertEqual(self.game.leaderboard(None)["rows"][0]["team"], "Query Elves")
         self.game.leave_team(caro)
         self.assertApiError("not_in_team", self.game.leave_team, caro)
         self.assertEqual(self.game.join_team(dani, code)["team"]["members"], ["Ana", "Beto", "Dani"])

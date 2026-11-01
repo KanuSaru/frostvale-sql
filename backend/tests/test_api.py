@@ -70,7 +70,7 @@ def test_health_and_seasons(client):
     assert payload["season"]["state"] == "active"
     assert len(payload["challenges"]) == len(SEASON.challenges)
     assert "solution" not in payload["challenges"][0]
-    assert "CREATE TABLE habitantes" in payload["schema"]["es"]["sql"]
+    assert "CREATE TABLE duendes" in payload["schema"]["es"]["sql"]
 
 
 def test_unknown_season_is_404_in_the_requested_language(client):
@@ -92,7 +92,7 @@ def test_full_play_flow(client):
     stats = client.get(f"/api/seasons/{SID}/stats").json()
     assert stats["challenges"]["1"]["first_blood"] == "Erick"
     review = client.get(f"/api/seasons/{SID}/challenges/1/review?lang=es", headers=h).json()
-    assert "FROM habitantes" in review["solution"]
+    assert "FROM duendes" in review["solution"]
 
 
 def test_language_of_the_query_picks_the_database(client):

@@ -19,5 +19,5 @@ services:
         sync: false
       - key: ADMIN_TOKEN
         generateValue: true
-      - key: ALLOWED_ORIGINS
-        value: https://kanusaru.github.io
+      - key: ALLOWED_ORIGINS   # the site's domain; the github.io one stays while the move settles
+        value: https://frostvale.erickdonado.com,https://kanusaru.github.io

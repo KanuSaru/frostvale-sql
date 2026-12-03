@@ -1,4 +1,4 @@
-"""Prints the value for the SEASON_SECRETS variable (Railway) and secret (GitHub Actions).
+"""Prints the value for the SEASON_SECRETS variable (Render) and secret (GitHub Actions).
 
     cd backend && python pack_secrets.py
 

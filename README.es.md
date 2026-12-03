@@ -1,5 +1,7 @@
 # Frostvale SQL
 
+[![tests](https://github.com/KanuSaru/frostvale-sql/actions/workflows/tests.yml/badge.svg)](https://github.com/KanuSaru/frostvale-sql/actions/workflows/tests.yml)
+
 [English](README.md) · **Español**
 
 Un reto de SQL navideño: 15 retos en el taller de Santa (duendes, juguetes, pedidos, renos y rutas del trineo), de un `SELECT` básico a `WITH RECURSIVE`, con clasificación en vivo, equipos y clases. Se juega cada año del **1 de diciembre a las 00:00 al 1 de enero a las 00:00, hora de Colombia (UTC−5)**. Funciona completo en inglés y en español, base de datos incluida.

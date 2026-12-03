@@ -1,5 +1,7 @@
 # Frostvale SQL
 
+[![tests](https://github.com/KanuSaru/frostvale-sql/actions/workflows/tests.yml/badge.svg)](https://github.com/KanuSaru/frostvale-sql/actions/workflows/tests.yml)
+
 **English** · [Español](README.es.md)
 
 A Christmas SQL challenge: 15 challenges set in Santa's workshop (elves, toys, gift orders, reindeer and sleigh routes), from a basic `SELECT` to `WITH RECURSIVE`, with a live leaderboard, teams and classes. It runs every year from **December 1 at 00:00 to January 1 at 00:00, Colombia time (UTC−5)**. It works fully in English and Spanish, database included.

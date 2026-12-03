@@ -126,7 +126,9 @@ class PostgresDatabase(Database):
         from psycopg_pool import ConnectionPool
 
         self.IntegrityError = psycopg.IntegrityError
-        self._pool = ConnectionPool(url, min_size=1, max_size=max_size, kwargs={"row_factory": dict_row}, open=True)
+        # check: hosted Postgres (Neon) drops idle connections when it suspends, so test each one before use.
+        self._pool = ConnectionPool(url, min_size=1, max_size=max_size, kwargs={"row_factory": dict_row},
+                                    check=ConnectionPool.check_connection, open=True)
 
     def query(self, sql, params=()):
         with self._pool.connection() as conn:

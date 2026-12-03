@@ -7,7 +7,7 @@
 A Christmas SQL challenge: 15 challenges set in Santa's workshop (elves, toys, gift orders, reindeer and sleigh routes), from a basic `SELECT` to `WITH RECURSIVE`, with a live leaderboard, teams and classes. It runs every year from **December 1 at 00:00 to January 1 at 00:00, Colombia time (UTC−5)**. It works fully in English and Spanish, database included.
 
 - Static frontend in `docs/` (GitHub Pages): a SQL editor with highlighting and autocomplete, a diagram of the database, and [sql.js](https://sql.js.org) in a background worker to try queries in the browser (a query that runs past 3 seconds is stopped instead of freezing the page).
-- FastAPI backend in `backend/` (Railway): grades every submission on the server and stores players, teams, classes and scores in SQLite or Postgres.
+- FastAPI backend in `backend/` (Render, with Postgres on Neon): grades every submission on the server and stores players, teams, classes and scores in SQLite or Postgres.
 
 Inspired by the *SELECT \* FROM Terror* competition run by the CIS-IEEE chapters at Uninorte and Unisimón. This is an independent project.
 
@@ -122,31 +122,26 @@ Open http://localhost:5500. On `localhost` the site talks to `http://127.0.0.1:8
 
 ## Deploy
 
-### 1. Backend on Railway
+### 1. Backend on Render, database on Neon
 
-1. **New Project → Deploy from GitHub repo** and pick this repo.
-2. On the service, **Settings → Root Directory**: `backend`. Railway picks up the `Dockerfile`.
-3. Storage, one of the two:
-   - **SQLite (simplest):** **Volumes → New Volume** at `/data`, `DB_PATH=/data/frostvale.db`, and a single replica.
-   - **Postgres (several replicas):** add a Postgres database to the project and set `DATABASE_URL` to its URL. Tables are created on startup.
-4. **Variables**:
+Both have free plans. Render's free server sleeps after 15 minutes without visits, and the first request then takes about a minute while it wakes (the page says so). Its disk is wiped on every restart, so scores live in Postgres on Neon.
+
+1. **Neon:** create a project (pick **AWS US East 1**, next to Render's Virginia region) and copy its connection string, `postgresql://...?sslmode=require`. Tables are created on startup.
+2. **Render:** **New → Blueprint**, pick this repo. [`render.yaml`](render.yaml) sets up the service from `backend/Dockerfile`, with its health check, region and `ALLOWED_ORIGINS`, and generates `ADMIN_TOKEN`. It asks for two values:
 
    | Variable | Value |
    |---|---|
    | `SEASON_SECRETS` | the output of `cd backend && python pack_secrets.py` (every answer key, compressed into one line) |
-   | `DB_PATH` or `DATABASE_URL` | see step 3 |
-   | `ALLOWED_ORIGINS` | `https://kanusaru.github.io` |
-   | `ADMIN_TOKEN` | a long random string |
-   | `TEAM_MAX_SIZE` | optional, default `4` |
-   | `SUBMITS_PER_MINUTE`, `REGISTRATIONS_PER_HOUR`, `GROUP_ACTIONS_PER_HOUR` | optional limits, default 15, 5 and 20 |
+   | `DATABASE_URL` | the Neon connection string |
 
-5. **Settings → Networking → Generate Domain**. Check `https://YOUR-DOMAIN/api/health`.
+   Optional, on the service's **Environment** tab: `TEAM_MAX_SIZE` (default `4`), and the limits `SUBMITS_PER_MINUTE`, `REGISTRATIONS_PER_HOUR`, `GROUP_ACTIONS_PER_HOUR` (default 15, 5 and 20).
+3. Check `https://frostvale-sql.onrender.com/api/health`. Pushes to `main` that touch `backend/` redeploy it.
 
-Rate limits are stored in the database, so they hold across restarts and replicas.
+Rate limits are stored in the database, so they hold across restarts. Any host that runs a Dockerfile works the same way: without `DATABASE_URL` the server uses SQLite at `DB_PATH`, which needs a persistent disk.
 
 ### 2. Frontend on GitHub Pages
 
-1. Put the Railway URL in `docs/config.js`.
+1. Put the Render URL in `docs/config.js`.
 2. On GitHub: **Settings → Pages → Deploy from a branch**, branch `main`, folder `/docs`.
 3. The site goes live at `https://kanusaru.github.io/frostvale-sql/`.
 

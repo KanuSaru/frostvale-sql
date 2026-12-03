@@ -7,7 +7,7 @@
 Un reto de SQL navideño: 15 retos en el taller de Santa (duendes, juguetes, pedidos, renos y rutas del trineo), de un `SELECT` básico a `WITH RECURSIVE`, con clasificación en vivo, equipos y clases. Se juega cada año del **1 de diciembre a las 00:00 al 1 de enero a las 00:00, hora de Colombia (UTC−5)**. Funciona completo en inglés y en español, base de datos incluida.
 
 - Frontend estático en `docs/` (GitHub Pages): un editor SQL con resaltado y autocompletado, un diagrama de la base de datos y [sql.js](https://sql.js.org) en un worker en segundo plano para probar consultas en el navegador (una consulta que pasa de 3 segundos se detiene en vez de congelar la página).
-- Backend FastAPI en `backend/` (Railway): califica cada envío en el servidor y guarda jugadores, equipos, clases y puntajes en SQLite o Postgres.
+- Backend FastAPI en `backend/` (Render, con Postgres en Neon): califica cada envío en el servidor y guarda jugadores, equipos, clases y puntajes en SQLite o Postgres.
 
 Inspirado en la competencia *SELECT \* FROM Terror* de los capítulos CIS-IEEE Uninorte y Unisimón. Es un proyecto independiente.
 
@@ -122,31 +122,26 @@ Abre http://localhost:5500. En `localhost` el sitio apunta solo a `http://127.0.
 
 ## Desplegar
 
-### 1. Backend en Railway
+### 1. Backend en Render, base de datos en Neon
 
-1. **New Project → Deploy from GitHub repo** y elige este repo.
-2. En el servicio, **Settings → Root Directory**: `backend`. Railway detecta el `Dockerfile`.
-3. Almacenamiento, una de las dos:
-   - **SQLite (lo más simple):** **Volumes → New Volume** en `/data`, `DB_PATH=/data/frostvale.db` y una sola réplica.
-   - **Postgres (varias réplicas):** agrega una base Postgres al proyecto y pon su URL en `DATABASE_URL`. Las tablas se crean al arrancar.
-4. **Variables**:
+Los dos tienen planes gratuitos. El servidor gratuito de Render se duerme tras 15 minutos sin visitas, y la primera petición tarda entonces cerca de un minuto mientras despierta (la página lo avisa). Su disco se borra en cada reinicio, así que los puntajes viven en Postgres en Neon.
+
+1. **Neon:** crea un proyecto (elige **AWS US East 1**, junto a la región Virginia de Render) y copia su cadena de conexión, `postgresql://...?sslmode=require`. Las tablas se crean al arrancar.
+2. **Render:** **New → Blueprint** y elige este repo. [`render.yaml`](render.yaml) crea el servicio desde `backend/Dockerfile`, con su chequeo de salud, su región y `ALLOWED_ORIGINS`, y genera `ADMIN_TOKEN`. Pide dos valores:
 
    | Variable | Valor |
    |---|---|
    | `SEASON_SECRETS` | la salida de `cd backend && python pack_secrets.py` (todas las claves, comprimidas en una línea) |
-   | `DB_PATH` o `DATABASE_URL` | ver el paso 3 |
-   | `ALLOWED_ORIGINS` | `https://kanusaru.github.io` |
-   | `ADMIN_TOKEN` | una cadena larga y aleatoria |
-   | `TEAM_MAX_SIZE` | opcional, por defecto `4` |
-   | `SUBMITS_PER_MINUTE`, `REGISTRATIONS_PER_HOUR`, `GROUP_ACTIONS_PER_HOUR` | límites opcionales, por defecto 15, 5 y 20 |
+   | `DATABASE_URL` | la cadena de conexión de Neon |
 
-5. **Settings → Networking → Generate Domain**. Comprueba `https://TU-DOMINIO/api/health`.
+   Opcionales, en la pestaña **Environment** del servicio: `TEAM_MAX_SIZE` (por defecto `4`) y los límites `SUBMITS_PER_MINUTE`, `REGISTRATIONS_PER_HOUR`, `GROUP_ACTIONS_PER_HOUR` (por defecto 15, 5 y 20).
+3. Comprueba `https://frostvale-sql.onrender.com/api/health`. Cada push a `main` que toque `backend/` lo vuelve a desplegar.
 
-Los límites de uso se guardan en la base de datos, así que se mantienen entre reinicios y réplicas.
+Los límites de uso se guardan en la base de datos, así que se mantienen entre reinicios. Cualquier servicio que corra un Dockerfile sirve igual: sin `DATABASE_URL` el servidor usa SQLite en `DB_PATH`, que necesita un disco persistente.
 
 ### 2. Frontend en GitHub Pages
 
-1. Pon la URL de Railway en `docs/config.js`.
+1. Pon la URL de Render en `docs/config.js`.
 2. En GitHub: **Settings → Pages → Deploy from a branch**, rama `main`, carpeta `/docs`.
 3. El sitio queda en `https://kanusaru.github.io/frostvale-sql/`.
 

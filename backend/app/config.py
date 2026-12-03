@@ -1,4 +1,4 @@
-"""Settings read from environment variables (Railway → Variables)."""
+"""Settings read from environment variables (on Render: the service's Environment tab)."""
 from __future__ import annotations
 
 import os

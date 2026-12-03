@@ -723,8 +723,10 @@ async function boot() {
   applyStatic();
   showTab(location.hash.slice(1) || "challenges");
   if (!API) { fatal(t("noApi")); return; }
+  const waking = setTimeout(() => { $("countdown").textContent = t("waking"); }, 4000);
   try {
     const list = await api("/api/seasons");
+    clearTimeout(waking); // the server is up; loadSeason sets the countdown from here
     seasons = list.seasons;
     const saved = store.get(KEYS.season, null);
     const pick = seasons.some(s => s.id === saved) ? saved : list.current;
@@ -732,6 +734,8 @@ async function boot() {
   } catch (e) {
     fatal(t("noServer", { msg: esc(e.message) }));
     return;
+  } finally {
+    clearTimeout(waking);
   }
   setInterval(tick, 1000);
   setInterval(() => {

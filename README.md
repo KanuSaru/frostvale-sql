@@ -4,6 +4,8 @@
 
 **English** · [Español](README.es.md)
 
+**[Play at kanusaru.github.io/frostvale-sql](https://kanusaru.github.io/frostvale-sql/)** (the server sleeps when nobody is playing, so the first visit can take up to a minute)
+
 A Christmas SQL challenge: 15 challenges set in Santa's workshop (elves, toys, gift orders, reindeer and sleigh routes), from a basic `SELECT` to `WITH RECURSIVE`, with a live leaderboard, teams and classes. It runs every year from **December 1 at 00:00 to January 1 at 00:00, Colombia time (UTC−5)**. It works fully in English and Spanish, database included.
 
 - Static frontend in `docs/` (GitHub Pages): a SQL editor with highlighting and autocomplete, a diagram of the database, and [sql.js](https://sql.js.org) in a background worker to try queries in the browser (a query that runs past 3 seconds is stopped instead of freezing the page).

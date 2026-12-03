@@ -12,4 +12,7 @@ __pycache__/
 .venv/
 .pytest_cache/
 .env
+.env.*
 .DS_Store
+.neon
+node_modules/

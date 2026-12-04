@@ -4,7 +4,7 @@
 
 [English](README.md) · **Español**
 
-**[Juega en kanusaru.github.io/frostvale-sql](https://kanusaru.github.io/frostvale-sql/?lang=es)** (el servidor se duerme cuando nadie juega, así que la primera visita puede tardar hasta un minuto)
+**[Juega en frostvale.erickdonado.com](https://frostvale.erickdonado.com/?lang=es)** (el servidor se duerme cuando nadie juega, así que la primera visita puede tardar hasta un minuto)
 
 Un reto de SQL navideño: 15 retos en el taller de Santa (duendes, juguetes, pedidos, renos y rutas del trineo), de un `SELECT` básico a `WITH RECURSIVE`, con clasificación en vivo, equipos y clases. Se juega cada año del **1 de diciembre a las 00:00 al 1 de enero a las 00:00, hora de Colombia (UTC−5)**. Funciona completo en inglés y en español, base de datos incluida.
 
@@ -147,7 +147,7 @@ Los límites de uso se guardan en la base de datos, así que se mantienen entre 
 
 1. Pon la URL de Render en `docs/config.js`.
 2. En GitHub: **Settings → Pages → Deploy from a branch**, rama `main`, carpeta `/docs`.
-3. El sitio queda en `https://kanusaru.github.io/frostvale-sql/`.
+3. El sitio queda en `https://kanusaru.github.io/frostvale-sql/`. Para servirlo desde un dominio propio, crea un registro `CNAME` que apunte a `<usuario>.github.io`, escribe el dominio en **Settings → Pages → Custom domain** y agrégalo a `ALLOWED_ORIGINS` en Render. Este está en `https://frostvale.erickdonado.com`.
 
 ### 3. Integración continua
 

@@ -179,3 +179,52 @@ def test_cors_allows_the_site(client):
     r = client.options(f"/api/seasons/{SID}", headers={
         "Origin": "https://example.github.io", "Access-Control-Request-Method": "GET"})
     assert r.headers.get("access-control-allow-origin") == "https://example.github.io"
+
+
+def make_client(clock, hops):
+    settings = Settings(db_path=":memory:", database_url="", allowed_origins=["*"], admin_token="secret",
+                        registrations_per_hour=3, trusted_proxy_hops=hops)
+    return TestClient(create_app(settings, clock))
+
+
+def signup(client, alias, forwarded=None):
+    headers = {"X-Forwarded-For": forwarded} if forwarded is not None else {}
+    return client.post("/api/players", json={"alias": alias}, headers=headers)
+
+
+def test_spoofed_forwarded_for_does_not_dodge_the_signup_limit(clock):
+    client = make_client(clock, hops=1)
+    # The client controls everything left of the entry the proxy appended (the last one).
+    for i in range(3):
+        assert signup(client, f"Spoof{i}", f"10.0.0.{i}, 203.0.113.7").status_code == 201
+    r = signup(client, "Spoof9", "10.0.0.99, 203.0.113.7")
+    assert r.status_code == 429 and r.json()["code"] == "too_many_signups"
+    # A different real client (last entry) has its own bucket.
+    assert signup(client, "Other", "10.0.0.1, 198.51.100.4").status_code == 201
+    assert signup(client, "Direct", "198.51.100.5").status_code == 201
+
+
+def test_two_proxy_hops_take_the_second_entry_from_the_right(clock):
+    client = make_client(clock, hops=2)
+    for i in range(3):
+        assert signup(client, f"Two{i}", f"10.9.9.{i}, 203.0.113.7, 10.0.0.1").status_code == 201
+    assert signup(client, "Two9", "1.2.3.4, 203.0.113.7, 10.0.0.2").status_code == 429
+    # Fewer entries than hops: fall back to the socket peer.
+    assert signup(client, "Short", "203.0.113.8").status_code == 201
+
+
+def test_zero_hops_ignores_forwarded_for_and_uses_the_peer(clock):
+    client = make_client(clock, hops=0)
+    for i in range(3):
+        assert signup(client, f"Peer{i}", f"203.0.113.{i}").status_code == 201
+    assert signup(client, "Peer9", "198.51.100.9").status_code == 429
+    assert signup(client, "Peer10").status_code == 429
+
+
+def test_missing_forwarded_for_falls_back_to_the_peer(clock):
+    client = make_client(clock, hops=1)
+    for i in range(3):
+        assert signup(client, f"Bare{i}").status_code == 201
+    assert signup(client, "Bare9").status_code == 429
+    # The peer ("testclient") is a different bucket from a forwarded address.
+    assert signup(client, "Fwd", "203.0.113.50").status_code == 201

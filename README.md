@@ -137,9 +137,11 @@ Both have free plans. Render's free server sleeps after 15 minutes without visit
    | `DATABASE_URL` | the Neon connection string |
 
    Optional, on the service's **Environment** tab: `TEAM_MAX_SIZE` (default `4`), and the limits `SUBMITS_PER_MINUTE`, `REGISTRATIONS_PER_HOUR`, `GROUP_ACTIONS_PER_HOUR` (default 15, 5 and 20).
+
+   `TRUSTED_PROXY_HOPS` (default `1`) is how many proxies in front of the server append to `X-Forwarded-For`; it should match that number (Render: 1). The per-IP limits use the entry the outermost of them added, counted from the right, because anything to its left is whatever the client sent. `0` ignores the header and uses the connecting address (for a server with no proxy in front).
 3. Check `https://frostvale-sql.onrender.com/api/health`. Pushes to `main` that touch `backend/` redeploy it.
 
-Rate limits are stored in the database, so they hold across restarts. Any host that runs a Dockerfile works the same way: without `DATABASE_URL` the server uses SQLite at `DB_PATH`, which needs a persistent disk.
+Rate limits are stored in the database, so they hold across restarts. Any host that runs a Dockerfile works the same way: without `DATABASE_URL` the server uses SQLite at `DB_PATH`, which needs a persistent disk. The container runs as an unprivileged user (uid 10001), so mount that disk at `/srv` (the default `DB_PATH` is `/srv/frostvale.db`) or make its folder writable by that uid.
 
 ### 2. Frontend on GitHub Pages
 

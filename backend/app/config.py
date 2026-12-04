@@ -31,6 +31,10 @@ class Settings:
         default_factory=lambda: [o.strip() for o in _env("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
     )
     admin_token: str = field(default_factory=lambda: os.getenv("ADMIN_TOKEN", ""))
+    # How many proxies in front of the app append to X-Forwarded-For (Render: 1).
+    # The client IP is the entry the outermost trusted proxy added, counted from the right;
+    # 0 ignores the header and uses the socket peer.
+    trusted_proxy_hops: int = field(default_factory=lambda: max(0, _int("TRUSTED_PROXY_HOPS", 1)))
     # Rules and limits
     team_max_size: int = field(default_factory=lambda: _int("TEAM_MAX_SIZE", 4))
     submits_per_minute: int = field(default_factory=lambda: _int("SUBMITS_PER_MINUTE", 15))

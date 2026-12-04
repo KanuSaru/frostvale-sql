@@ -137,9 +137,11 @@ Los dos tienen planes gratuitos. El servidor gratuito de Render se duerme tras 1
    | `DATABASE_URL` | la cadena de conexión de Neon |
 
    Opcionales, en la pestaña **Environment** del servicio: `TEAM_MAX_SIZE` (por defecto `4`) y los límites `SUBMITS_PER_MINUTE`, `REGISTRATIONS_PER_HOUR`, `GROUP_ACTIONS_PER_HOUR` (por defecto 15, 5 y 20).
+
+   `TRUSTED_PROXY_HOPS` (por defecto `1`) es cuántos proxies delante del servidor añaden una entrada a `X-Forwarded-For`; debe coincidir con ese número (Render: 1). Los límites por IP usan la entrada que añadió el más externo de ellos, contando desde la derecha, porque lo que haya a su izquierda es lo que el cliente quiso enviar. `0` ignora la cabecera y usa la dirección de la conexión (para un servidor sin proxy delante).
 3. Comprueba `https://frostvale-sql.onrender.com/api/health`. Cada push a `main` que toque `backend/` lo vuelve a desplegar.
 
-Los límites de uso se guardan en la base de datos, así que se mantienen entre reinicios. Cualquier servicio que corra un Dockerfile sirve igual: sin `DATABASE_URL` el servidor usa SQLite en `DB_PATH`, que necesita un disco persistente.
+Los límites de uso se guardan en la base de datos, así que se mantienen entre reinicios. Cualquier servicio que corra un Dockerfile sirve igual: sin `DATABASE_URL` el servidor usa SQLite en `DB_PATH`, que necesita un disco persistente. El contenedor corre con un usuario sin privilegios (uid 10001), así que monta ese disco en `/srv` (el `DB_PATH` por defecto es `/srv/frostvale.db`) o deja que ese uid pueda escribir en su carpeta.
 
 ### 2. Frontend en GitHub Pages
 

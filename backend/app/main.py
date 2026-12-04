@@ -43,9 +43,24 @@ class BanIn(BaseModel):
     banned: bool = True
 
 
-def _client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "")
-    return forwarded.split(",")[0].strip() or (request.client.host if request.client else "?")
+def client_ip(request: Request) -> str:
+    """The client IP for rate limits, as seen by the trusted proxies in front of the app.
+
+    Each proxy appends the address it received the request from to X-Forwarded-For, so
+    only the last TRUSTED_PROXY_HOPS entries can be trusted; anything to their left is
+    whatever the client chose to send. With TRUSTED_PROXY_HOPS proxies, the client is the
+    entry the outermost one added: entries[-hops]. Falls back to the socket peer when the
+    header is missing or shorter than expected, and when hops is 0.
+    """
+    peer = request.client.host if request.client else "?"
+    hops = max(0, request.app.state.settings.trusted_proxy_hops)
+    if hops == 0:
+        return peer
+    header = ",".join(request.headers.getlist("x-forwarded-for"))
+    entries = [e.strip() for e in header.split(",")] if header.strip() else []
+    if len(entries) < hops:
+        return peer
+    return entries[-hops] or peer
 
 
 def create_app(settings: Optional[Settings] = None, clock=None, game: Optional[Game] = None) -> FastAPI:
@@ -60,6 +75,7 @@ def create_app(settings: Optional[Settings] = None, clock=None, game: Optional[G
         allow_headers=["Authorization", "Content-Type", "Accept-Language", "X-Admin-Token"],
     )
     app.state.game = game
+    app.state.settings = settings
 
     @app.exception_handler(ApiError)
     async def api_error(request: Request, exc: ApiError):
@@ -119,7 +135,7 @@ def create_app(settings: Optional[Settings] = None, clock=None, game: Optional[G
     # ---- players, teams and classes ----------------------------------------------
     @app.post("/api/players", status_code=201)
     def register(body: RegisterIn, request: Request):
-        return game.register(body.alias, body.school, _client_ip(request))
+        return game.register(body.alias, body.school, client_ip(request))
 
     @app.post("/api/teams", status_code=201)
     def create_team(body: NameIn, player: dict = Depends(player_dep)):

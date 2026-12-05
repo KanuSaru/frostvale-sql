@@ -233,6 +233,13 @@ window.SVEditor = (function () {
       setValue(v) { textarea.value = v || ""; close(); paint(); },
       getValue() { return textarea.value; },
       focus() { textarea.focus(); },
+      // Puts text at the caret (or over the selection), with a space before it after a word.
+      insertAtCaret(text) {
+        const from = textarea.selectionStart, to = textarea.selectionEnd;
+        const before = textarea.value.slice(0, from);
+        insert((/[\w)]$/.test(before) ? " " : "") + text, from, to);
+        close();
+      },
       refresh() { paint(); },
     };
   }

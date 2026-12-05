@@ -80,8 +80,11 @@
       <p class="me-team" id="meTeam"></p>
       <div class="token-box" id="tokenBox" hidden>
         <p id="tokenIntro"></p>
-        <div class="token-value" id="tokenValue"></div>
-        <div><button type="button" id="copyTokenBtn" data-i18n="copyCode">Copy code</button></div>
+        <div class="token-row">
+          <div class="token-value" id="tokenValue"></div>
+          <button type="button" id="copyTokenBtn" data-i18n="copyCode">Copy code</button>
+          <button type="button" class="ghost" id="hideTokenBtn"></button>
+        </div>
       </div>
       <div class="me-actions">
         <button type="button" class="linkish" id="showTokenBtn" data-i18n="showCode">Show my access code</button>
@@ -99,9 +102,19 @@
   <!-- Challenges -->
   <section class="panel" id="challenges" role="tabpanel" aria-labelledby="tab-challenges">
     <aside class="picker">
-      <div class="progress"><span id="progText"></span><div class="bar"><i id="progBar"></i></div></div>
-      <nav class="levels" id="levels" data-i18n-aria="challengeList" aria-label="Challenge list"></nav>
-      <p class="picker-key" id="pickerKey" data-i18n-html="pickerKey" hidden></p>
+      <div class="seg side-tabs" id="sideTabs" role="group" data-i18n-aria="sideLabel" aria-label="Sidebar">
+        <button type="button" data-side="levels" aria-pressed="true" data-i18n="tabChallenges">Challenges</button>
+        <button type="button" data-side="tables" aria-pressed="false" data-i18n="sideTables">Tables</button>
+      </div>
+      <div class="side-pane" id="sideLevels">
+        <div class="progress"><span id="progText"></span><div class="bar"><i id="progBar"></i></div></div>
+        <nav class="levels" id="levels" data-i18n-aria="challengeList" aria-label="Challenge list"></nav>
+        <p class="picker-key" id="pickerKey" data-i18n-html="pickerKey" hidden></p>
+      </div>
+      <div class="side-pane" id="sideTables" hidden>
+        <p class="tables-hint" data-i18n="tablesHint">Click a name to add it to your query.</p>
+        <div class="tables-ref" id="tablesList"></div>
+      </div>
     </aside>
     <div class="main">
 

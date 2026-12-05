@@ -6,7 +6,7 @@ const API = ((LOCAL && "http://127.0.0.1:8000") || (window.FROSTVALE_CONFIG && w
 const KEYS = {
   token: "frostvale-token", drafts: "frostvale-drafts", current: "frostvale-current",
   lang: "frostvale-lang", season: "frostvale-season", kind: "frostvale-board",
-  visited: "frostvale-visited",
+  visited: "frostvale-visited", side: "frostvale-side",
 };
 const LANGS = ["en", "es"];
 const LOCALES = { en: "en-US", es: "es-CO" };
@@ -189,7 +189,11 @@ function renderPlayer() {
   $("meTeam").innerHTML = me.team
     ? t("onTeam", { name: `<b>${esc(me.team.name)}</b>` })
     : `${t("noTeam")} <button type="button" class="linkish" data-goto="groups">${t("findTeam")}</button>`;
-  if (!$("tokenBox").hidden) $("tokenIntro").textContent = t($("tokenBox").dataset.kind || "tokenShow");
+  if (!$("tokenBox").hidden) {
+    const kind = $("tokenBox").dataset.kind || "tokenShow";
+    $("tokenIntro").textContent = t(kind);
+    $("hideTokenBtn").textContent = t(kind === "tokenNew" ? "savedIt" : "hideCode");
+  }
 }
 
 async function refreshMe() {
@@ -214,6 +218,7 @@ function showToken(kind) {
   $("tokenBox").dataset.kind = kind;
   $("tokenIntro").textContent = t(kind);
   $("tokenValue").textContent = token;
+  $("hideTokenBtn").textContent = t(kind === "tokenNew" ? "savedIt" : "hideCode");
   $("tokenBox").hidden = false;
   $("showTokenBtn").hidden = true;
 }
@@ -253,6 +258,7 @@ $("codeForm").addEventListener("submit", async e => {
 $("haveCodeBtn").onclick = () => { $("joinForm").hidden = true; $("codeForm").hidden = false; $("codeInput").focus(); };
 $("backToJoinBtn").onclick = () => { $("codeForm").hidden = true; $("joinForm").hidden = false; $("aliasInput").focus(); };
 $("showTokenBtn").onclick = () => showToken("tokenShow");
+$("hideTokenBtn").onclick = () => { $("tokenBox").hidden = true; $("showTokenBtn").hidden = false; $("showTokenBtn").focus(); };
 $("copyTokenBtn").onclick = () => copyText(token, $("copyTokenBtn"), $("tokenValue"), "copyCode");
 $("logoutBtn").onclick = () => confirmTwice($("logoutBtn"), "logout", "logoutConfirm", () => {
   token = null; store.del(KEYS.token); me = null; solved = new Set(); hintsUsed = new Set();
@@ -292,7 +298,7 @@ function renderLevels() {
     const items = challenges.map((c, i) => [c, i]).filter(([c]) => c.level === lv.id);
     if (!items.length) return "";
     const n = items.filter(([c]) => solved.has(c.id)).length;
-    return `<div class="level"><h3>${esc(L(lv.name))} <span>· ${lv.points} ${t("pts")}</span><span class="lv-count">${t("levelCount", { n, total: items.length })}</span></h3><div class="chips">${items.map(([c, i]) => {
+    return `<div class="level"><h3><span class="lv-name">${esc(L(lv.name))}</span><span class="lv-pts">${lv.points} ${t("pts")}</span><span class="lv-count">${t("levelCount", { n, total: items.length })}</span></h3><div class="chips">${items.map(([c, i]) => {
       const done = solved.has(c.id);
       // "started" is local: a draft saved on this device for this challenge
       const hinted = !done && hintsUsed.has(c.id);
@@ -442,11 +448,13 @@ async function submit() {
     }
     solved.add(c.id);
     if (r.review) { (reviewCache[c.id] = reviewCache[c.id] || {})[lang] = r.review; }
-    const next = challenges.findIndex(x => !solved.has(x.id));
+    const from = challenges.indexOf(c); // the submitted challenge, even if another was opened meanwhile
+    const order = challenges.map((x, i) => (from + 1 + i) % challenges.length);
+    const next = order.find(i => !solved.has(challenges[i].id));
     let html = `<strong>${esc(r.message)}</strong>`;
     if (r.new_solve) html += " " + t("plusPoints", { n: r.points });
     if (r.first_blood) html += ` <span class="fb-badge">${t("firstBloodYou")}</span>`;
-    html += next >= 0 ? ` <button type="button" id="nextBtn">${t("nextChallenge")}</button>` : " " + t("allDone");
+    html += next !== undefined ? ` <button type="button" class="primary" id="nextBtn">${t("nextChallenge")}</button>` : " " + t("allDone");
     setVerdict("ok", html);
     const nb = $("nextBtn"); if (nb) nb.onclick = () => loadChallenge(next);
     renderLevels();
@@ -536,8 +544,37 @@ async function refreshStats() {
   try { stats = await sApi("/stats"); if (challenges.length) renderStatsLine(cur()); } catch (e) {}
 }
 
+// The sidebar's Tables pane: every table and column; a click adds the name to the query.
+function renderTablesRef() {
+  if (!season) return;
+  $("tablesList").innerHTML = L(season.schema).tables.map(tb => {
+    const cols = tb.columns.map(c => {
+      const cls = c.pk ? " pk" : c.ref ? " fk" : "";
+      const title = c.ref ? t("refTitle", { table: c.ref.table, column: c.ref.column }) : c.pk ? t("pkTitle") : c.type || "";
+      return `<button type="button" class="ref-col${cls}" data-insert="${esc(c.name)}" title="${esc(title)}" aria-label="${esc(t("insertAria", { name: c.name }))}">${esc(c.name)}</button>`;
+    }).join("");
+    return `<div class="ref-table"><div class="ref-head"><button type="button" class="ref-name" data-insert="${esc(tb.name)}" aria-label="${esc(t("insertAria", { name: tb.name }))}">${esc(tb.name)}</button>` +
+      `<span class="ref-rows">${t("rowsCount", { n: tb.rows })}</span></div><div class="ref-cols">${cols}</div></div>`;
+  }).join("");
+}
+$("tablesList").addEventListener("click", e => {
+  const b = e.target.closest("[data-insert]");
+  if (b && editor) editor.insertAtCaret(b.dataset.insert);
+});
+
+function showSide(name) {
+  if (name !== "tables") name = "levels";
+  store.set(KEYS.side, name);
+  $("sideLevels").hidden = name !== "levels";
+  $("sideTables").hidden = name !== "tables";
+  document.querySelectorAll("#sideTabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.side === name)));
+}
+document.querySelectorAll("#sideTabs button").forEach(b => { b.onclick = () => showSide(b.dataset.side); });
+showSide(store.get(KEYS.side, "levels"));
+
 function renderSchema() {
   if (!season) return;
+  renderTablesRef();
   const tables = L(season.schema).tables;
   window.SVDiagram.render($("schemaDiagram"), tables, {
     rows: n => t("rowsCount", { n }),

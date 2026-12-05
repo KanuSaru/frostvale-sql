@@ -26,6 +26,7 @@ Un reto de SQL navideño: 15 retos en el taller de Santa (duendes, juguetes, ped
 - **Retroalimentación.** Las respuestas incorrectas dicen qué falla sin revelar la respuesta: filas que faltan, filas de más, repetidas, columnas en otro orden, filas distintas o el orden.
 - **Después de resolver.** El jugador ve una explicación del concepto y una solución de referencia.
 - **Equipos.** Hasta cuatro jugadores (`TEAM_MAX_SIZE`) comparten un código. El equipo suma cada reto una vez, desde que lo resuelve un integrante estando en el equipo.
+- **Enlaces a un reto.** `#challenges/7` abre el reto 7, así el profesor puede mandar a la clase directo a él.
 - **Clases.** El profesor crea una clase y comparte el código. Los estudiantes ven la clasificación de la clase; el profesor además ve una tabla de quién resolvió cada reto, quién se atascó y quién usó la pista 2. Sirve durante la temporada y después, como práctica.
 - **Competencia.** Una insignia para quien resuelve primero cada reto, porcentaje de acierto por reto, progreso por nivel y clasificación final con podio y estadísticas.
 - **Al cerrar la temporada.** Cada temporada queda en línea como práctica: las soluciones, las pistas pagas y las explicaciones se vuelven públicas, y las respuestas se califican sin sumar puntos.
@@ -96,7 +97,8 @@ backend/
   private/       claves de respuestas (ignoradas por git)
   tests/         test_core.py (biblioteca estándar) y test_api.py (pytest)
   pack_secrets.py
-docs/            el sitio: index.html, styles.css, config.js, js/ (app, editor, diagrama, motor SQL, i18n)
+docs/            el sitio: index.html, styles.css, config.js, js/ (app, editor, diagrama, motor SQL, i18n),
+                 vendor/sql.js, los íconos y og.png (la vista previa del enlace)
 e2e/             prueba en navegador contra el API real
 ```
 

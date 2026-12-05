@@ -26,6 +26,7 @@ A Christmas SQL challenge: 15 challenges set in Santa's workshop (elves, toys, g
 - **Feedback.** Wrong answers say what's off without giving the answer away: missing rows, extra rows, duplicates, columns in the wrong order, rows that differ, or the order.
 - **After solving.** The player sees an explanation of the concept and a reference solution.
 - **Teams.** Up to four players (`TEAM_MAX_SIZE`) share one code. A team scores each challenge once, from the moment a member solves it while on the team.
+- **Links to a challenge.** `#challenges/7` opens challenge 7, so a teacher can send a class straight to it.
 - **Classes.** A teacher creates a class and shares its code. Students get a class leaderboard; the teacher also gets a grid of who solved or got stuck on each challenge, and who used hint 2. It works during a season and afterwards, for practice.
 - **Competition.** A badge for the first player to solve each challenge, solve rates per challenge, progress by level, and final standings with podium and season stats.
 - **After the season.** Each season stays online as practice: solutions, paid hints and explanations become public, and answers are graded but don't score.
@@ -96,7 +97,8 @@ backend/
   private/       answer keys (git-ignored)
   tests/         test_core.py (standard library) and test_api.py (pytest)
   pack_secrets.py
-docs/            the site: index.html, styles.css, config.js, js/ (app, editor, diagram, sql runner, i18n)
+docs/            the site: index.html, styles.css, config.js, js/ (app, editor, diagram, sql runner, i18n),
+                 vendor/sql.js, the icons and og.png (the link preview)
 e2e/             browser test against the real API
 ```
 

@@ -122,8 +122,9 @@ function tick() {
   pill.className = "pill " + st;
   pill.textContent = t({ active: "stateActive", upcoming: "stateUpcoming", closed: "stateClosed" }[st]);
   const s = season.season;
-  if (st === "active") $("countdown").textContent = t("endsIn", { span: fmtSpan(Date.parse(s.end) - serverNow()), date: fmtDate(s.end) });
-  else if (st === "upcoming") $("countdown").textContent = t("startsIn", { span: fmtSpan(Date.parse(s.start) - serverNow()), date: fmtDate(s.start) });
+  const when = (key, iso) => `<span>${t(key, { span: fmtSpan(Date.parse(iso) - serverNow()) })}</span><span class="when">${t("seasonWhen", { date: fmtDate(iso) })}</span>`;
+  if (st === "active") $("countdown").innerHTML = when("endsIn", s.end);
+  else if (st === "upcoming") $("countdown").innerHTML = when("startsIn", s.start);
   else $("countdown").textContent = t("ended");
   if (lastStateSeen && lastStateSeen !== st) loadSeason(sid).catch(() => {});
   lastStateSeen = st;
@@ -140,6 +141,7 @@ function renderSeasonPicker() {
 }
 $("seasonSelect").onchange = e => { store.set(KEYS.season, e.target.value); loadSeason(e.target.value); };
 
+let firstSeasonLoad = true;
 async function loadSeason(id) {
   const data = await api(`/api/seasons/${encodeURIComponent(id)}`);
   sid = id;
@@ -149,7 +151,9 @@ async function loadSeason(id) {
   stats = data.stats;
   clockOffset = Date.parse(data.season.now) - Date.now();
   lastStateSeen = seasonState();
-  current = Math.max(0, Math.min(store.get(KEYS.current, {})[sid] || 0, challenges.length - 1));
+  const linked = firstSeasonLoad ? hashChallenge() : null; // a #challenges/N link, on arrival only
+  firstSeasonLoad = false;
+  current = Math.max(0, Math.min(linked !== null ? linked : (store.get(KEYS.current, {})[sid] || 0), challenges.length - 1));
   boards.players = boards.teams = null;
   renderSeasonPicker();
   editor.setSchema(L(season.schema).tables);
@@ -174,12 +178,12 @@ function renderPlayer() {
   if (!me) return;
   $("meAlias").textContent = me.alias;
   const bits = [];
-  if (me.school) bits.push(esc(me.school));
+  if (me.school) bits.push(`<span class="school">${esc(me.school)}</span>`);
   bits.push(`<b>${num(me.points)}</b> ${t("pts")}`);
   bits.push(t("ofChallenges", { n: me.solved.length, total: challenges.length }));
   bits.push(me.position ? t("rank", { n: me.position }) : t("noRank"));
   if (me.first_bloods) bits.push(`<span class="fb-badge">${t("firstBloods", { n: me.first_bloods })}</span>`);
-  $("meStats").innerHTML = bits.join(" · ");
+  $("meStats").innerHTML = bits.map(b => b.startsWith("<span") ? b : `<span>${b}</span>`).join("");
   $("meLevels").innerHTML = me.by_level.map(lv => {
     const level = levels.find(x => x.id === lv.level);
     const pct = lv.total ? Math.round(lv.solved / lv.total * 100) : 0;
@@ -364,7 +368,8 @@ function loadChallenge(i) {
   const saved = store.get(KEYS.current, {}); saved[sid] = current; store.set(KEYS.current, saved);
   const c = cur();
   $("case").hidden = false;
-  $("caseMeta").textContent = t("caseMeta", { n: current + 1, total: challenges.length, level: L(levelById(c.level).name), points: c.points });
+  $("caseMeta").innerHTML = `<span>${t("caseMeta", { n: current + 1, total: challenges.length })}</span>` +
+    `<span class="lvl">${esc(L(levelById(c.level).name))}</span><span>${c.points} ${t("pts")}</span>`;
   // Before the season starts the server sends no statements: show when they open instead.
   $("case").classList.toggle("locked", !!season.locked);
   if (season.locked) {
@@ -385,13 +390,14 @@ function loadChallenge(i) {
   verdictSticky = false;
   updateChallengeState();
   renderLevels();
+  if (!panel("challenges").hidden) { setHash("challenges/" + (current + 1)); setTitle(); }
 }
 
 function renderTable(target, columns, rows, total) {
   const head = `<tr>${columns.map(c => `<th>${esc(c)}</th>`).join("")}</tr>`;
   const body = rows.map(row => `<tr>${row.map(v => v === null ? `<td class="null">NULL</td>` : `<td>${esc(v)}</td>`).join("")}</tr>`).join("");
   $(target + "Table").innerHTML = `<thead>${head}</thead><tbody>${body}</tbody>`;
-  $(target + "Head").textContent = t("resultHead", { n: total }) + (total > rows.length ? t("resultShown", { n: rows.length }) : "");
+  $(target + "Head").textContent = (total === 1 ? t("resultHeadOne") : t("resultHead", { n: num(total) })) + (total > rows.length ? t("resultShown", { n: rows.length }) : "");
   $(target).hidden = !columns.length;
 }
 
@@ -438,6 +444,7 @@ async function submit() {
   if (!sql) { setVerdict("info", t("vEmpty")); return; }
   if (!token) { setVerdict("info", t("vNeedJoin")); $("aliasInput").focus(); return; }
   $("submitBtn").disabled = true;
+  $("submitBtn").setAttribute("aria-busy", "true");
   try {
     const r = await sApi("/submit", { method: "POST", body: { challenge_id: c.id, sql, lang } });
     if (r.error) { $("results").hidden = true; setVerdict("bad", `<strong>${t("sqlError")}</strong> ${esc(r.message)}`); return; }
@@ -464,7 +471,7 @@ async function submit() {
     loadBoard();
   } catch (e) {
     setVerdict("bad", esc(e.message));
-  } finally { $("submitBtn").disabled = seasonState() === "upcoming"; }
+  } finally { $("submitBtn").disabled = seasonState() === "upcoming"; $("submitBtn").removeAttribute("aria-busy"); }
 }
 
 // Hints: the first is free; during the season the second lowers this challenge's points.
@@ -612,6 +619,7 @@ function renderBoard() {
     ? `<tr><th>#</th><th>${t("colAlias")}</th><th>${t("colSchool")}</th><th class="num">${t("colSolved")}</th><th class="num">${t("colPoints")}</th></tr>`
     : `<tr><th>#</th><th>${t("colTeam")}</th><th class="num">${t("colMembers")}</th><th class="num">${t("colSolved")}</th><th class="num">${t("colPoints")}</th></tr>`;
   $("boardHead").innerHTML = head;
+  $("boardHead").parentElement.dataset.kind = boardKind;
   if (rows === null) { $("boardBody").innerHTML = `<tr><td colspan="5" class="empty">${t("loading")}</td></tr>`; return; }
   if (!rows.length) {
     $("boardBody").innerHTML = `<tr><td colspan="5" class="empty">${t(boardKind === "players" ? "boardEmpty" : "teamsEmpty")}</td></tr>`;
@@ -626,7 +634,7 @@ function renderBoard() {
     const mine = me && r.alias === me.alias ? "mine" : "";
     const badges = (r.first_bloods ? ` <span class="fb-badge" title="${esc(t("firstBloods", { n: r.first_bloods }))}">${t("fbShort", { n: r.first_bloods })}</span>` : "") +
       (r.team ? `<span class="team-tag">${esc(r.team)}</span>` : "");
-    return `<tr class="${podium} ${mine}"><td class="pos">${r.position}</td><td class="alias">${esc(r.alias)}${badges}</td><td class="uni">${esc(r.school || "—")}</td><td class="num">${r.solved}</td><td class="pts">${num(r.points)}</td></tr>`;
+    return `<tr class="${podium} ${mine}"><td class="pos">${r.position}</td><td class="alias">${esc(r.alias)}${badges}${r.school ? `<span class="sub">${esc(r.school)}</span>` : ""}</td><td class="uni">${esc(r.school || "—")}</td><td class="num">${r.solved}</td><td class="pts">${num(r.points)}</td></tr>`;
   }).join("");
   if (boardTime) $("boardUpdated").textContent = t("updated", { time: boardTime.toLocaleTimeString(LOCALES[lang], { hour: "numeric", minute: "2-digit" }) });
 }
@@ -759,19 +767,66 @@ $("classLeave").onclick = () => confirmTwice($("classLeave"), "leaveClass", "lea
 });
 
 // ---------- tabs ----------
+// The hash holds the tab, and for challenges the open one too: #challenges/7.
 const TABS = ["challenges", "leaderboard", "groups"];
+const panel = name => $("panel-" + name); // ids differ from the hash names, so a link never jumps the page
+function hashChallenge() {
+  const m = /^#challenges\/(\d+)$/.exec(location.hash);
+  return m ? +m[1] - 1 : null;
+}
+function setHash(h) {
+  if (location.hash !== "#" + h) history.replaceState(null, "", location.pathname + location.search + "#" + h);
+}
+function setTitle() {
+  const name = TABS.find(id => !panel(id).hidden);
+  const c = challenges.length ? cur() : null;
+  const page = name === "challenges" ? (c && !season.locked ? L(c.title) : "") : t(name === "leaderboard" ? "tabLeaderboard" : "tabGroups");
+  document.title = page ? `${page} – Frostvale SQL` : "Frostvale SQL";
+}
 function showTab(name) {
+  name = String(name || "").split("/")[0];
   if (!TABS.includes(name)) name = "challenges";
   TABS.forEach(id => {
-    $(id).hidden = id !== name;
-    $("tab-" + id).setAttribute("aria-selected", String(id === name));
+    const on = id === name;
+    panel(id).hidden = !on;
+    $("tab-" + id).setAttribute("aria-selected", String(on));
+    $("tab-" + id).tabIndex = on ? 0 : -1; // one tab stop; arrows move between tabs
   });
   if (name === "leaderboard") loadBoard();
   if (name === "challenges" && editor) editor.refresh();
-  if (location.hash !== "#" + name) history.replaceState(null, "", location.pathname + location.search + "#" + name);
+  // Before the season loads, leave the hash alone: loadChallenge writes #challenges/N.
+  if (!(name === "challenges" && !challenges.length)) setHash(name === "challenges" ? "challenges/" + (current + 1) : name);
+  setTitle();
 }
 TABS.forEach(id => { $("tab-" + id).onclick = () => showTab(id); });
-window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
+document.querySelector(".tabs").addEventListener("keydown", e => {
+  const i = TABS.findIndex(id => $("tab-" + id) === document.activeElement);
+  if (i < 0) return;
+  const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 }[e.key];
+  if (next === undefined) return;
+  e.preventDefault();
+  const id = TABS[(next + TABS.length) % TABS.length];
+  showTab(id);
+  $("tab-" + id).focus();
+});
+window.addEventListener("hashchange", () => {
+  const i = hashChallenge(); // read it before showTab writes the current one back
+  if (i !== null && challenges.length && i !== current) current = Math.max(0, Math.min(i, challenges.length - 1));
+  showTab(location.hash.slice(1));
+  if (i !== null && challenges.length) loadChallenge(current);
+});
+// "Skip to the challenge" and "Join the season" buttons
+document.querySelector(".skip").addEventListener("click", e => {
+  e.preventDefault();
+  showTab("challenges");
+  $("case").focus();
+});
+document.addEventListener("click", e => {
+  if (!e.target.closest("[data-join]")) return;
+  $("codeForm").hidden = true; $("joinForm").hidden = false;
+  $("aliasInput").scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  $("aliasInput").focus({ preventScroll: true });
+});
 document.addEventListener("click", e => { const g = e.target.closest("[data-goto]"); if (g) showTab(g.dataset.goto); });
 
 // ---------- boot ----------
@@ -812,8 +867,8 @@ async function boot() {
   setInterval(tick, 1000);
   setInterval(() => {
     if (document.hidden) return;
-    if (!$("leaderboard").hidden) loadBoard();
-    if (!$("challenges").hidden) refreshStats();
+    if (!panel("leaderboard").hidden) loadBoard();
+    if (!panel("challenges").hidden) refreshStats();
   }, 30000);
 
   try {

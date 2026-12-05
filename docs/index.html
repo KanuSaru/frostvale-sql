@@ -8,6 +8,14 @@
 <meta property="og:title" content="Frostvale SQL">
 <meta property="og:description" content="15 Christmas SQL challenges with elves, toys and sleigh routes. Teams, classes and a live leaderboard, every December.">
 <meta name="theme-color" content="#1e241c">
+<link rel="canonical" href="https://frostvale.erickdonado.com/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://frostvale.erickdonado.com/">
+<meta property="og:image" content="https://frostvale.erickdonado.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Frostvale SQL: 15 Christmas SQL challenges">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -19,6 +27,7 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<a class="skip" href="#case" data-i18n="skipLink">Skip to the challenge</a>
 <div class="wrap">
   <header>
     <div class="topline">
@@ -33,7 +42,7 @@
       </div>
     </div>
     <div class="title-row">
-      <h1>Frostvale</h1>
+      <h1 translate="no">Frostvale</h1>
       <div class="season"><span class="pill" id="seasonPill" hidden></span><span id="countdown" data-i18n="connecting">Connecting to the server…</span></div>
     </div>
     <p class="lede" data-i18n-html="lede">Fifteen challenges from Santa's workshop, with elves, toys, gift orders and sleigh routes, from a basic <code>SELECT</code> to <code>WITH RECURSIVE</code>. Try your queries in the browser and submit them to climb the leaderboard.</p>
@@ -62,7 +71,7 @@
           <h2 data-i18n="codeTitle">Sign in with your code</h2>
           <div class="form-row">
             <label class="sr" for="codeInput" data-i18n="codeLabel">Access code</label>
-            <input type="text" id="codeInput" data-i18n-placeholder="codePh" placeholder="Paste your access code" required>
+            <input type="text" id="codeInput" spellcheck="false" autocapitalize="off" data-i18n-placeholder="codePh" placeholder="Paste your access code" required>
             <button class="primary" type="submit" data-i18n="codeBtn">Sign in</button>
           </div>
           <div class="form-msg" id="codeMsg" role="alert"></div>
@@ -94,14 +103,15 @@
   </section>
 
   <div class="tabs" role="tablist">
-    <button class="tab" role="tab" id="tab-challenges" aria-controls="challenges" aria-selected="true" data-i18n="tabChallenges">Challenges</button>
-    <button class="tab" role="tab" id="tab-leaderboard" aria-controls="leaderboard" aria-selected="false" data-i18n="tabLeaderboard">Leaderboard</button>
-    <button class="tab" role="tab" id="tab-groups" aria-controls="groups" aria-selected="false" data-i18n="tabGroups">Teams &amp; classes</button>
+    <button class="tab" role="tab" id="tab-challenges" aria-controls="panel-challenges" aria-selected="true" data-i18n="tabChallenges">Challenges</button>
+    <button class="tab" role="tab" id="tab-leaderboard" aria-controls="panel-leaderboard" aria-selected="false" data-i18n="tabLeaderboard">Leaderboard</button>
+    <button class="tab" role="tab" id="tab-groups" aria-controls="panel-groups" aria-selected="false" data-i18n="tabGroups">Teams &amp; classes</button>
   </div>
 
   <!-- Challenges -->
-  <section class="panel" id="challenges" role="tabpanel" aria-labelledby="tab-challenges">
+  <section class="panel" id="panel-challenges" role="tabpanel" aria-labelledby="tab-challenges">
     <aside class="picker">
+      <h2 class="sr" data-i18n="challengesHeading">Challenges</h2>
       <div class="seg side-tabs" id="sideTabs" role="group" data-i18n-aria="sideLabel" aria-label="Sidebar">
         <button type="button" data-side="levels" aria-pressed="true" data-i18n="tabChallenges">Challenges</button>
         <button type="button" data-side="tables" aria-pressed="false" data-i18n="sideTables">Tables</button>
@@ -113,7 +123,7 @@
       </div>
       <div class="side-pane" id="sideTables" hidden>
         <p class="tables-hint" data-i18n="tablesHint">Click a name to add it to your query.</p>
-        <div class="tables-ref" id="tablesList"></div>
+        <div class="tables-ref" id="tablesList" translate="no"></div>
       </div>
     </aside>
     <div class="main">
@@ -121,15 +131,15 @@
     <details class="schema">
       <summary data-i18n="schemaTitle">Database schema</summary>
       <div class="schema-body">
-        <div class="diagram-scroll" id="schemaDiagram"></div>
+        <div class="diagram-scroll" id="schemaDiagram" translate="no"></div>
         <p class="schema-note" id="schemaNote"></p>
       </div>
     </details>
 
-    <article class="case" id="case" aria-live="polite" hidden>
+    <article class="case" id="case" tabindex="-1" hidden>
       <div class="case-head">
         <div class="case-meta" id="caseMeta"></div>
-        <h3 id="caseTitle"></h3>
+        <h2 id="caseTitle"></h2>
         <div class="concepts" id="caseConcepts"></div>
         <p class="case-stats" id="caseStats"></p>
       </div>
@@ -138,9 +148,9 @@
 
       <div class="editor">
         <div class="ce">
-          <pre class="ce-hl" aria-hidden="true"></pre>
+          <pre class="ce-hl" aria-hidden="true" translate="no"></pre>
           <label for="sql" class="sr" data-i18n="sqlLabel">SQL query</label>
-          <textarea id="sql" class="ce-input" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="SELECT ..."></textarea>
+          <textarea id="sql" class="ce-input" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="SELECT …" translate="no"></textarea>
           <ul class="ce-pop" id="sqlSuggest" role="listbox" hidden></ul>
         </div>
         <div class="toolbar">
@@ -159,7 +169,7 @@
       <p class="try-note" id="tryNote"></p>
       <p class="kbd" data-i18n="kbd">Ctrl/⌘ + Enter to try · Ctrl + Space for suggestions</p>
 
-      <div id="verdict" class="verdict info"><span class="mark">…</span><div><p></p></div></div>
+      <div id="verdict" class="verdict info" role="status" aria-live="polite"><span class="mark">…</span><div><p></p></div></div>
       <div id="hint" class="reveal" hidden><span class="label" data-i18n="hint">Hint</span><p id="hintText"></p></div>
       <div id="hint2Confirm" class="reveal confirm" hidden>
         <p id="hint2ConfirmText"></p>
@@ -170,20 +180,21 @@
         <span class="label" data-i18n="reviewTitle">Why it works</span>
         <p id="reviewText"></p>
         <span class="label" data-i18n="refSolution">Reference solution</span>
-        <pre id="reviewSql"></pre>
+        <pre id="reviewSql" translate="no"></pre>
         <div><button id="useSol" type="button" data-i18n="copyToEditor">Copy to editor</button></div>
       </div>
 
       <div class="results" id="results" hidden>
         <div class="results-head" id="resultsHead"></div>
-        <div class="table-scroll"><table id="resultsTable"></table></div>
+        <div class="table-scroll"><table id="resultsTable" translate="no"></table></div>
       </div>
     </article>
     </div>
   </section>
 
   <!-- Leaderboard -->
-  <section class="panel" id="leaderboard" role="tabpanel" aria-labelledby="tab-leaderboard" hidden>
+  <section class="panel" id="panel-leaderboard" role="tabpanel" aria-labelledby="tab-leaderboard" hidden>
+    <div class="board-main">
     <div class="board-head">
       <h2 id="boardTitle" data-i18n="tabLeaderboard">Leaderboard</h2>
       <div class="seg" id="boardKind" role="group" data-i18n-aria="boardKindLabel" aria-label="Show">
@@ -199,12 +210,19 @@
         <tbody id="boardBody"><tr><td colspan="5" class="empty" data-i18n="loading">Loading…</td></tr></tbody>
       </table>
     </div>
-    <ul class="rules" data-i18n-html="rules"></ul>
+    </div>
+    <aside class="board-side">
+      <h3 data-i18n="rulesTitle">How scoring works</h3>
+      <ul class="rules" data-i18n-html="rules"></ul>
+    </aside>
   </section>
 
   <!-- Teams and classes -->
-  <section class="panel" id="groups" role="tabpanel" aria-labelledby="tab-groups" hidden>
-    <p class="muted" id="groupsGuest" data-i18n="groupsGuest">Join the season above to create or join a team or a class.</p>
+  <section class="panel" id="panel-groups" role="tabpanel" aria-labelledby="tab-groups" hidden>
+    <div class="guest" id="groupsGuest">
+      <p data-i18n="groupsGuest">Teams and classes are for players. Join the season to create one or to join with a code.</p>
+      <div><button type="button" class="primary" data-join data-i18n="joinCta">Join the season</button></div>
+    </div>
 
     <div class="card" id="teamCard" hidden>
       <h2 data-i18n="teamTitle">Your team</h2>
@@ -224,7 +242,7 @@
         </form>
         <form id="teamJoin" class="form-row" autocomplete="off">
           <label class="sr" for="teamCodeInput" data-i18n="teamCodePh">Team code</label>
-          <input type="text" id="teamCodeInput" maxlength="12" data-i18n-placeholder="teamCodePh" placeholder="Team code" required>
+          <input type="text" id="teamCodeInput" spellcheck="false" autocapitalize="characters" maxlength="12" data-i18n-placeholder="teamCodePh" placeholder="Team code" required>
           <button type="submit" data-i18n="joinTeam">Join team</button>
         </form>
       </div>
@@ -238,7 +256,7 @@
       <div class="class-forms">
         <form id="classJoin" class="form-row" autocomplete="off">
           <label class="sr" for="classCodeInput" data-i18n="classCodePh">Class code</label>
-          <input type="text" id="classCodeInput" maxlength="12" data-i18n-placeholder="classCodePh" placeholder="Class code" required>
+          <input type="text" id="classCodeInput" spellcheck="false" autocapitalize="characters" maxlength="12" data-i18n-placeholder="classCodePh" placeholder="Class code" required>
           <button type="submit" data-i18n="joinClass">Join class</button>
         </form>
         <form id="classCreate" class="form-row" autocomplete="off">

@@ -189,7 +189,101 @@ def run(shots: Path | None):
         assert width <= 400, f"page scrolls sideways: {width}px"
         assert not errors, errors
         browser.close()
+    run_wide(shots)
     print("e2e ok")
+
+
+def run_wide(shots: Path | None):
+    """The desktop layout: Try, the Tables pane, deep links, keyboard tabs, the access-code box, Next."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+
+        # a link to one challenge opens it, without the page jumping down on load
+        page.goto(SITE + "#challenges/3")
+        expect(page.locator("#caseTitle")).to_have_text(title(3))
+        expect(page).to_have_title(f"{title(3)} – Frostvale SQL")
+        assert page.evaluate("scrollY") == 0, "the page scrolled itself on load"
+
+        # typing another number in the address bar opens it; Back returns
+        page.evaluate("location.hash = '#challenges/5'")
+        expect(page.locator("#caseTitle")).to_have_text(title(5))
+        page.go_back()
+        expect(page.locator("#caseTitle")).to_have_text(title(3))
+
+        # an old #leaderboard link opens the tab without jumping down the page
+        page.goto(SITE + "#leaderboard")
+        expect(page.locator("#panel-leaderboard")).to_be_visible()
+        page.wait_for_timeout(500)
+        assert page.evaluate("scrollY") == 0, "a #leaderboard link scrolled the page"
+        page.goto(SITE + "#challenges/3")
+        expect(page.locator("#caseTitle")).to_have_text(title(3))
+
+        # the first Tab stop skips to the challenge
+        page.keyboard.press("Tab")
+        expect(page.locator(".skip")).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(page.locator("#case")).to_be_focused()
+
+        # a guest on Teams & classes gets a way to join
+        page.click("#tab-groups")
+        page.click("#groupsGuest [data-join]")
+        expect(page.locator("#aliasInput")).to_be_focused()
+
+        # tabs move with the arrow keys
+        page.focus("#tab-groups")
+        page.keyboard.press("ArrowLeft")
+        expect(page.locator("#tab-leaderboard")).to_be_focused()
+        expect(page.locator("#panel-leaderboard")).to_be_visible()
+        page.keyboard.press("Home")
+        expect(page.locator("#panel-challenges")).to_be_visible()
+
+        # Try runs in the browser with the bundled engine
+        expect(page.locator("#tryBtn")).to_be_enabled(timeout=30000)
+        page.fill("#sql", "SELECT 1 AS one UNION ALL SELECT 2")
+        page.click("#tryBtn")
+        expect(page.locator("#resultsHead")).to_have_text("Result: 2 rows")
+
+        # the Tables pane puts names at the caret
+        page.click("#sideTabs button[data-side=tables]")
+        page.fill("#sql", "SELECT")
+        page.focus("#sql")
+        page.keyboard.press("End")
+        tables = SEASON.tables["en"]
+        page.click(f"#tablesList .ref-col[data-insert='{tables[1]['columns'][1]['name']}'] >> nth=0")
+        page.keyboard.type(" FROM")
+        page.click(f"#tablesList .ref-name[data-insert='{tables[1]['name']}']")
+        expect(page.locator("#sql")).to_have_value(f"SELECT {tables[1]['columns'][1]['name']} FROM {tables[1]['name']}")
+        expect(page.locator("#sqlSuggest")).to_be_hidden()
+
+        # after joining, the access code can be put away
+        page.fill("#aliasInput", "Wide")
+        page.click("#joinBtn")
+        expect(page.locator("#tokenBox")).to_be_visible()
+        page.click("#hideTokenBtn")
+        expect(page.locator("#tokenBox")).to_be_hidden()
+        expect(page.locator("#showTokenBtn")).to_be_visible()
+
+        # Next goes to the next unsolved challenge after this one: solve 1, then 3 (2 stays open)
+        page.click("#sideTabs button[data-side=levels]")
+        page.click(".chip[data-i='0']")
+        page.fill("#sql", answer(1))
+        page.click("#submitBtn")
+        page.click("#nextBtn")
+        expect(page.locator("#caseTitle")).to_have_text(title(2))
+        page.click(".chip[data-i='2']")
+        page.fill("#sql", answer(3))
+        page.click("#submitBtn")
+        page.click("#nextBtn")
+        expect(page.locator("#caseTitle")).to_have_text(title(4))
+        expect(page).to_have_url(re.compile(r"#challenges/4$"))
+        if shots:
+            page.screenshot(path=str(shots / "e2e-wide.png"), full_page=True)
+
+        assert not errors, errors
+        browser.close()
 
 
 if __name__ == "__main__":

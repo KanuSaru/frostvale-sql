@@ -7,6 +7,7 @@ const KEYS = {
   token: "frostvale-token", drafts: "frostvale-drafts", current: "frostvale-current",
   lang: "frostvale-lang", season: "frostvale-season", kind: "frostvale-board",
   visited: "frostvale-visited", side: "frostvale-side",
+  history: "frostvale-history", warmup: "frostvale-warmup", offline: "frostvale-season-copy",
 };
 const LANGS = ["en", "es"];
 const LOCALES = { en: "en-US", es: "es-CO" };
@@ -42,11 +43,15 @@ let current = 0;
 let runner = null; // sql.js in a background worker, for Try
 let boardKind = store.get(KEYS.kind, "players") === "teams" ? "teams" : "players";
 const boards = { players: null, teams: null };
+const boardPrev = { players: null, teams: null };
 let boardTime = null;
 const hint2Cache = {}, reviewCache = {};
 let openClassId = null, classData = null;
 let editor = null;
 let verdictSticky = false; // true while a Try/Submit result is on screen
+let tryReady = false;      // the in-browser engine loaded
+let offline = false;        // running from the copy of the season saved on the last visit
+let sent = store.get(KEYS.history, {}); // past submissions per challenge, newest first
 
 // ---------- API ----------
 async function api(path, { method = "GET", body } = {}) {
@@ -92,6 +97,7 @@ function setLang(next) {
   renderSchema();
   renderBoard();
   renderGroups();
+  renderWarmup();
   tick();
 }
 document.querySelectorAll(".lang-switch button").forEach(b => { b.onclick = () => setLang(b.dataset.lang); });
@@ -142,24 +148,27 @@ function renderSeasonPicker() {
 $("seasonSelect").onchange = e => { store.set(KEYS.season, e.target.value); loadSeason(e.target.value); };
 
 let firstSeasonLoad = true;
-async function loadSeason(id) {
-  const data = await api(`/api/seasons/${encodeURIComponent(id)}`);
+async function loadSeason(id, copy = null) {
+  const data = copy || await api(`/api/seasons/${encodeURIComponent(id)}`);
+  if (!copy) { try { store.set(KEYS.offline, { id, data }); } catch (e) { /* storage full: no offline copy */ } }
   sid = id;
   season = data;
   levels = data.levels;
   challenges = data.challenges;
   stats = data.stats;
-  clockOffset = Date.parse(data.season.now) - Date.now();
+  clockOffset = copy ? 0 : Date.parse(data.season.now) - Date.now();
   lastStateSeen = seasonState();
   const linked = firstSeasonLoad ? hashChallenge() : null; // a #challenges/N link, on arrival only
   firstSeasonLoad = false;
   current = Math.max(0, Math.min(linked !== null ? linked : (store.get(KEYS.current, {})[sid] || 0), challenges.length - 1));
   boards.players = boards.teams = null;
+  boardPrev.players = boardPrev.teams = null;
   renderSeasonPicker();
   editor.setSchema(L(season.schema).tables);
   renderSchema();
   loadChallenge(current);
   tick();
+  if (offline) { renderPlayer(); renderLevels(); renderWarmup(); return; }
   await refreshMe();
   loadBoard();
   if (openClassId) loadClass(openClassId);
@@ -173,7 +182,7 @@ function setCompact() { document.body.classList.toggle("compact", returning || !
 
 function renderPlayer() {
   setCompact();
-  $("joinView").hidden = !!me;
+  $("joinView").hidden = !!me || (offline && !!token);
   $("meView").hidden = !me;
   if (!me) return;
   $("meAlias").textContent = me.alias;
@@ -182,7 +191,10 @@ function renderPlayer() {
   bits.push(`<b>${num(me.points)}</b> ${t("pts")}`);
   bits.push(t("ofChallenges", { n: me.solved.length, total: challenges.length }));
   bits.push(me.position ? t("rank", { n: me.position }) : t("noRank"));
-  if (me.first_bloods) bits.push(`<span class="fb-badge">${t("firstBloods", { n: me.first_bloods })}</span>`);
+  me.badges = (me.badges || []).filter(b => b.id === "level" || ("badge_" + b.id) in I18N_KEYS);
+  $("meBadges").innerHTML = (me.badges || []).map(b => `<li class="badge badge-${esc(b.id)}">${esc(badgeText(b))}</li>`).join("");
+  $("meBadges").hidden = !(me.badges || []).length;
+  renderRecap();
   $("meStats").innerHTML = bits.map(b => b.startsWith("<span") ? b : `<span>${b}</span>`).join("");
   $("meLevels").innerHTML = me.by_level.map(lv => {
     const level = levels.find(x => x.id === lv.level);
@@ -200,10 +212,46 @@ function renderPlayer() {
   }
 }
 
+const I18N_KEYS = window.I18N.en; // badges the site doesn't know yet (newer server) are left out
+function badgeText(b) {
+  if (b.id === "level") { const lv = levels.find(x => x.id === b.level); return t("badgeLevel", { level: L(lv ? lv.name : { en: b.level }) }); }
+  return t("badge_" + b.id, { n: b.n || 0, total: challenges.length });
+}
+// The solved challenge the fewest players managed, by solve rate.
+function hardestSolved() {
+  let best = null;
+  for (const id of me.solved) {
+    const s = stats.challenges[String(id)];
+    if (!s || !s.attempters) continue;
+    const rate = s.solvers / s.attempters;
+    if (!best || rate < best.rate) best = { id, rate };
+  }
+  if (!best) return null;
+  const c = challenges.find(x => x.id === best.id);
+  return c ? { n: challenges.indexOf(c) + 1, title: L(c.title), pct: Math.round(best.rate * 100) } : null;
+}
+// After the season closes: a short look back, above the share button.
+function renderRecap() {
+  const closed = seasonState() === "closed" && me && me.solved.length;
+  $("meRecap").hidden = !closed;
+  $("shareBtn").textContent = t(closed ? "shareSeason" : "shareBtn");
+  if (!closed) return;
+  const facts = [];
+  const players = season.summary && season.summary.totals ? season.summary.totals.players : null;
+  if (me.position) facts.push(players ? t("recapPlace", { n: me.position, total: num(players) }) : t("rank", { n: me.position }));
+  facts.push(t("recapSolved", { n: me.solved.length, total: challenges.length, points: num(me.points) }));
+  const h = hardestSolved();
+  if (h) facts.push(t("recapHardest", { title: `<b>#${h.n} ${esc(h.title)}</b>`, pct: h.pct }));
+  $("recapFacts").innerHTML = facts.map(f => `<li>${f}</li>`).join("");
+}
+
 async function refreshMe() {
   if (!token || !sid) { me = null; solved = new Set(); hintsUsed = new Set(); renderPlayer(); renderLevels(); renderGroups(); return; }
+  const forSeason = sid;
   try {
-    me = await sApi("/me");
+    const fresh = await sApi("/me");
+    if (sid !== forSeason) return; // the player switched season meanwhile
+    me = fresh;
     solved = new Set(me.solved);
     hintsUsed = new Set(me.hints);
   } catch (e) {
@@ -216,6 +264,7 @@ async function refreshMe() {
   renderLevels();
   renderGroups();
   updateChallengeState();
+  renderWarmup();
 }
 
 function showToken(kind) {
@@ -288,7 +337,7 @@ async function drawShareCard() {
   try { await icon.decode(); g.drawImage(icon, W - 88 - 120, 72, 120, 120); } catch (e) {}
   g.textBaseline = "alphabetic";
   g.fillStyle = css("--gold"); g.font = 'italic 400 38px "IM Fell English"';
-  g.fillText(`Frostvale SQL, ${$("seasonName").textContent}`, 88, 118);
+  g.fillText(`Frostvale SQL, ${$("seasonName").textContent}${seasonState() === "closed" ? " · " + t("cardFinal") : ""}`, 88, 118);
   g.fillStyle = css("--snow"); g.font = '400 112px "IM Fell English"';
   let alias = me.alias;
   while (g.measureText(alias).width > W - 88 * 2 - 140 && alias.length > 4) alias = alias.slice(0, -2) + "…";
@@ -302,6 +351,33 @@ async function drawShareCard() {
     const w = g.measureText(big).width;
     g.fillStyle = css("--frost"); g.font = '400 28px "Atkinson Hyperlegible"'; g.fillText(small, x, 400);
     x += Math.max(w, g.measureText(small).width) + 72;
+  }
+  const closed = seasonState() === "closed";
+  if (closed) {
+    // after the season: the hardest one solved and the badges, in place of the level bars
+    let y = 470;
+    const h = closed ? hardestSolved() : null;
+    if (h) {
+      g.fillStyle = css("--frost"); g.font = '400 26px "Atkinson Hyperlegible"';
+      let line = t("cardHardest", { title: `#${h.n} ${h.title}`, pct: h.pct });
+      while (g.measureText(line).width > W - 88 * 2 && line.length > 10) line = line.slice(0, -2);
+      g.fillText(line, 88, y); y += 46;
+    }
+    let bx = 88;
+    g.font = '700 22px "Atkinson Hyperlegible"';
+    for (const b of me.badges || []) {
+      const label = badgeText(b), w = g.measureText(label).width + 32;
+      if (bx + w > W - 88) break;
+      g.strokeStyle = css("--gold"); g.lineWidth = 2;
+      g.beginPath(); g.roundRect(bx, y - 30, w, 42, 21); g.stroke();
+      g.fillStyle = css("--gold"); g.fillText(label, bx + 16, y - 1);
+      bx += w + 12;
+    }
+    {
+      g.fillStyle = css("--gold"); g.font = '400 26px "Atkinson Hyperlegible"';
+      g.fillText(SITE_URL.replace("https://", ""), 88, H - 56);
+      return new Promise(res => cv.toBlob(res, "image/png"));
+    }
   }
   // progress by level
   const bw = (W - 88 * 2 - 24 * (me.by_level.length - 1)) / me.by_level.length;
@@ -466,6 +542,7 @@ function loadChallenge(i) {
   verdictSticky = false;
   updateChallengeState();
   renderLevels();
+  renderHistory();
   if (!panel("challenges").hidden) { setHash("challenges/" + (current + 1)); setTitle(); }
 }
 
@@ -486,6 +563,7 @@ async function tryLocal() {
   try {
     const r = await runner.run(L(season.schema).sql, sql, { limit: 200, timeout: 3000 });
     if (cur().id !== cid) return;
+    warmTry(r);
     if (!r.ok) {
       $("results").hidden = true;
       setVerdict("bad", `<strong>${t("sqlError")}</strong> ${esc(r.error)}`);
@@ -510,6 +588,7 @@ function setTryNote(key) {
 }
 
 function tryUnavailable() {
+  tryReady = false;
   setTryNote("tryUnavailable");
   $("tryBtn").disabled = true;
 }
@@ -518,11 +597,13 @@ async function submit() {
   const c = cur();
   const sql = editor.getValue().trim();
   if (!sql) { setVerdict("info", t("vEmpty")); return; }
+  if (offline) { setVerdict("info", t("offlineSubmit")); return; }
   if (!token) { setVerdict("info", t("vNeedJoin")); $("aliasInput").focus(); return; }
   $("submitBtn").disabled = true;
   $("submitBtn").setAttribute("aria-busy", "true");
   try {
     const r = await sApi("/submit", { method: "POST", body: { challenge_id: c.id, sql, lang } });
+    remember(c, sql, r);
     if (r.error) { $("results").hidden = true; setVerdict("bad", `<strong>${t("sqlError")}</strong> ${esc(r.message)}`); return; }
     renderTable("results", r.columns, r.rows, r.total_rows);
     if (!r.correct) {
@@ -551,6 +632,111 @@ async function submit() {
     setVerdict("bad", esc(e.message));
   } finally { $("submitBtn").disabled = seasonState() === "upcoming"; $("submitBtn").removeAttribute("aria-busy"); }
 }
+
+// ---------- your submissions to this challenge, kept in this browser ----------
+const HISTORY_MAX = 10;
+function remember(c, sql, r) {
+  const k = draftKey(c);
+  const list = (sent[k] || []).filter(h => h.sql !== sql); // the same query again moves to the top
+  list.unshift({ sql, ok: !!r.correct, err: !!r.error, at: Date.now() });
+  sent[k] = list.slice(0, HISTORY_MAX);
+  try { store.set(KEYS.history, sent); } catch (e) {}
+  if (cur() === c) renderHistory();
+}
+function renderHistory() {
+  const list = challenges.length ? sent[draftKey(cur())] || [] : [];
+  const box = $("history");
+  box.hidden = !list.length;
+  if (!list.length) { box.open = false; return; }
+  $("historySummary").textContent = t("historyTitle", { n: list.length });
+  const time = ms => new Date(ms).toLocaleString(LOCALES[lang], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  $("historyList").innerHTML = list.map((h, i) => {
+    const mark = h.ok ? "ok" : "bad";
+    const label = t(h.ok ? "historyOk" : h.err ? "historyErr" : "historyBad");
+    return `<li class="${mark}"><span class="h-mark" aria-hidden="true">${h.ok ? "✓" : "✗"}</span>` +
+      `<span class="h-meta"><span class="sr">${label}, </span>${time(h.at)}</span>` +
+      `<code translate="no">${esc(h.sql.replace(/\s+/g, " ").slice(0, 120))}${h.sql.length > 120 ? "…" : ""}</code>` +
+      `<button type="button" class="linkish" data-use="${i}">${t("historyUse")}</button></li>`;
+  }).join("");
+}
+$("historyList").addEventListener("click", e => {
+  const b = e.target.closest("[data-use]");
+  if (!b) return;
+  const h = (sent[draftKey(cur())] || [])[+b.dataset.use];
+  if (!h) return;
+  replaceQuery(h.sql);
+  $("sql").focus();
+});
+
+// Replaces the whole query in a way the browser's Undo can take back.
+function replaceQuery(text) {
+  const ta = $("sql");
+  ta.focus();
+  ta.select();
+  if (!document.execCommand || !document.execCommand("insertText", false, text)) {
+    editor.setValue(text);
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+}
+
+// ---------- Format ----------
+function formatQuery() {
+  const sql = editor.getValue();
+  if (!sql.trim()) return;
+  const out = window.SVFormat.format(sql);
+  if (out !== sql) replaceQuery(out);
+}
+$("formatBtn").onclick = formatQuery;
+$("sql").addEventListener("keydown", e => {
+  if (e.shiftKey && e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyF") { e.preventDefault(); formatQuery(); }
+});
+
+// ---------- warm-up: three steps with Try before the first real challenge, no points ----------
+let warmCount = null;
+function warmState() { return store.get(KEYS.warmup, { step: 0, done: false }); }
+function warmTable() {
+  const tables = season ? L(season.schema).tables || [] : [];
+  return tables.length ? tables[0].name : null;
+}
+function renderWarmup() {
+  const w = warmState(), table = warmTable();
+  const show = !w.done && !!table && tryReady && solved.size === 0 && !offline;
+  $("warmup").hidden = !show;
+  if (!show) return;
+  const code = s => `<code translate="no">${esc(s)}</code>`;
+  const steps = [
+    t("warm1", { q: code(`SELECT * FROM ${table}`) }),
+    t("warm2", { bad: code("SELEC") }),
+    t("warm3", { table: code(table), fn: code("COUNT(*)") }),
+  ];
+  $("warmupSteps").innerHTML = steps.map((s, i) =>
+    `<li class="${i < w.step ? "done" : i === w.step ? "now" : ""}"${i === w.step ? ' aria-current="step"' : ""}>` +
+    `<span class="w-mark" aria-hidden="true">${i < w.step ? "✓" : i + 1}</span><span>${s}` +
+    (i === 0 && w.step === 0 ? ` <button type="button" class="linkish" id="warmType">${t("warmType")}</button>` : "") +
+    `</span></li>`).join("") +
+    (w.step >= 3 ? `<li class="now finish"><span class="w-mark" aria-hidden="true">★</span><span>${t("warmDone")} ` +
+      `<button type="button" class="primary" id="warmStart">${t("warmStart")}</button></span></li>` : "");
+  const typeBtn = $("warmType");
+  if (typeBtn) typeBtn.onclick = () => { replaceQuery(`SELECT * FROM ${table}`); };
+  const startBtn = $("warmStart");
+  if (startBtn) startBtn.onclick = () => { store.set(KEYS.warmup, { step: 3, done: true }); renderWarmup(); loadChallenge(0); $("sql").focus(); };
+}
+async function warmTry(r) {
+  const w = warmState();
+  if (w.done || $("warmup").hidden) return;
+  let step = w.step;
+  if (step === 0 && r.ok && r.columns.length) step = 1;
+  else if (step === 1 && !r.ok) step = 2;
+  else if (step === 2 && r.ok && r.columns.length === 1 && r.values.length === 1) {
+    if (warmCount === null) {
+      const c = await runner.run(L(season.schema).sql, `SELECT COUNT(*) FROM "${warmTable().replace(/"/g, '""')}"`).catch(() => null);
+      warmCount = c && c.ok ? c.values[0][0] : null; // null: try again next time
+    }
+    if (warmCount !== null && r.values[0][0] === warmCount) step = 3;
+  }
+  if (step !== w.step) { store.set(KEYS.warmup, { step, done: false }); renderWarmup(); }
+}
+$("warmupSkip").onclick = () => { store.set(KEYS.warmup, { ...warmState(), done: true }); renderWarmup(); $("case").focus(); };
 
 // Hints: the first is free; during the season the second lowers this challenge's points.
 function hintsMenu(open) {
@@ -802,26 +988,35 @@ function renderBoard() {
     $("boardBody").innerHTML = `<tr><td colspan="5" class="empty">${t(boardKind === "players" ? "boardEmpty" : "teamsEmpty")}</td></tr>`;
     return;
   }
+  const was = boardPrev[boardKind];
+  const moved = r => { const k = r.alias || r.name, p = was && was.get(k); return p ? { up: p.position - r.position, gained: r.points > p.points } : null; };
+  const arrow = r => { const m = moved(r); return m && m.up > 0 ? ` <span class="moved" title="${esc(t("movedUp", { n: m.up }))}"><span aria-hidden="true">▲${m.up}</span><span class="sr">${t("movedUp", { n: m.up })}</span></span>` : ""; };
+  const flash = r => { const m = moved(r); return m && m.gained ? "gained" : ""; };
   $("boardBody").innerHTML = rows.map(r => {
-    const podium = r.position <= 3 ? "podium-" + r.position : "";
+    const podium = (r.position <= 3 ? "podium-" + r.position : "") + " " + flash(r);
     if (boardKind === "teams") {
       const mine = me && me.team && me.team.name === r.name ? "mine" : "";
-      return `<tr class="${podium} ${mine}"><td class="pos">${r.position}</td><td class="alias">${esc(r.name)}</td><td class="num">${r.members}</td><td class="num">${r.solved}</td><td class="pts">${num(r.points)}</td></tr>`;
+      return `<tr class="${podium} ${mine}"><td class="pos">${r.position}${arrow(r)}</td><td class="alias">${esc(r.name)}</td><td class="num">${r.members}</td><td class="num">${r.solved}</td><td class="pts">${num(r.points)}</td></tr>`;
     }
     const mine = me && r.alias === me.alias ? "mine" : "";
     const badges = (r.first_bloods ? ` <span class="fb-badge" title="${esc(t("firstBloods", { n: r.first_bloods }))}">${t("fbShort", { n: r.first_bloods })}</span>` : "") +
       (r.team ? `<span class="team-tag">${esc(r.team)}</span>` : "");
-    return `<tr class="${podium} ${mine}"><td class="pos">${r.position}</td><td class="alias">${esc(r.alias)}${badges}${r.school ? `<span class="sub">${esc(r.school)}</span>` : ""}</td><td class="uni">${esc(r.school || "—")}</td><td class="num">${r.solved}</td><td class="pts">${num(r.points)}</td></tr>`;
+    return `<tr class="${podium} ${mine}"><td class="pos">${r.position}${arrow(r)}</td><td class="alias">${esc(r.alias)}${badges}${r.school ? `<span class="sub">${esc(r.school)}</span>` : ""}</td><td class="uni">${esc(r.school || "—")}</td><td class="num">${r.solved}</td><td class="pts">${num(r.points)}</td></tr>`;
   }).join("");
-  if (boardTime) $("boardUpdated").textContent = t("updated", { time: boardTime.toLocaleTimeString(LOCALES[lang], { hour: "numeric", minute: "2-digit" }) });
+  if (boardTime) $("boardUpdated").textContent = t("updated", { time: boardTime.toLocaleTimeString(LOCALES[lang], { hour: "numeric", minute: "2-digit" }) }) +
+    (closed ? "" : " · " + t("liveNote"));
 }
 
 async function loadBoard() {
   if (!sid) return;
   try {
-    const data = await sApi(`/leaderboard?kind=${boardKind}`);
-    boards[boardKind] = data.rows; boardTime = new Date();
-    renderBoard();
+    const kind = boardKind, forSeason = sid;
+    const data = await sApi(`/leaderboard?kind=${kind}`);
+    if (sid !== forSeason) return;
+    // keep the last rows the player saw, to mark who moved up since
+    if (boards[kind]) boardPrev[kind] = new Map(boards[kind].map(r => [r.alias || r.name, r]));
+    boards[kind] = data.rows; boardTime = new Date();
+    if (kind === boardKind) renderBoard();
   } catch (e) {
     $("boardUpdated").textContent = t("boardFail", { msg: e.message });
   }
@@ -1036,22 +1231,52 @@ async function boot() {
     const pick = seasons.some(s => s.id === saved) ? saved : list.current;
     await loadSeason(pick);
   } catch (e) {
-    fatal(t("noServer", { msg: esc(e.message) }));
-    return;
+    const copy = store.get(KEYS.offline, null);
+    // only an unreachable server (status 0) falls back to the saved season, never a bug or an HTTP error
+    if (e.status !== 0 || !copy || !copy.data) { fatal(t("noServer", { msg: esc(e.message) })); return; }
+    // No server: the season from the last visit still lets Try run (submitting needs the server)
+    offline = true;
+    seasons = [{ id: copy.id, name: copy.data.season.name }];
+    const f = $("fatal"); f.textContent = t("offlineMode"); f.hidden = false;
+    await loadSeason(copy.id, copy.data);
   } finally {
     clearTimeout(waking);
   }
+  if (offline) {
+    startRunner();
+    // when the server answers again, start over with the live season
+    const retry = async () => {
+      if (document.hidden) return;
+      try { await api("/api/seasons"); location.reload(); } catch (e) {}
+    };
+    addEventListener("online", retry);
+    setInterval(retry, 30000);
+    return;
+  }
   setInterval(tick, 1000);
-  setInterval(() => {
-    if (document.hidden) return;
-    if (!panel("leaderboard").hidden) loadBoard();
+  // The leaderboard refreshes itself while it's on screen: every 15 s in the season (30 s otherwise),
+  // and at once when the player comes back to the tab.
+  let lastLive = Date.now();
+  const live = () => {
+    if (document.hidden || offline) return;
+    lastLive = Date.now();
+    if (!panel("leaderboard").hidden) { loadBoard(); if (token) refreshMe(); }
     if (!panel("challenges").hidden) refreshStats();
-  }, 30000);
+  };
+  setInterval(() => {
+    const every = seasonState() === "active" && !panel("leaderboard").hidden ? 15000 : 30000;
+    if (Date.now() - lastLive >= every - 500) live();
+  }, 5000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastLive > 5000) live(); });
 
+  startRunner();
+}
+
+function startRunner() {
   try {
     setTryNote("tryLoading");
     runner = window.SVSqlRunner.create();
-    runner.ready.then(() => { setTryNote(null); $("tryBtn").disabled = false; }, tryUnavailable);
+    runner.ready.then(() => { tryReady = true; setTryNote(null); $("tryBtn").disabled = false; renderWarmup(); }, () => { tryUnavailable(); renderWarmup(); });
   } catch (e) {
     tryUnavailable();
   }

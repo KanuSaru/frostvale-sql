@@ -206,6 +206,8 @@ class Game:
         for lv in s.levels:
             ids = [c["id"] for c in s.challenges if c["level"] == lv["id"]]
             by_level.append({"level": lv["id"], "solved": len(set(ids) & set(solved)), "total": len(ids)})
+        hints = self.store.hint_ids(s.id, pid)
+        first_bloods = row["first_bloods"] if row else 0
         return {
             "alias": player["alias"],
             "school": player["school"],
@@ -213,12 +215,28 @@ class Game:
             "solved": solved,
             "points": self.store.season_points(s.id, pid),
             "position": row["position"] if row else None,
-            "first_bloods": row["first_bloods"] if row else 0,
-            "hints": self.store.hint_ids(s.id, pid),
+            "first_bloods": first_bloods,
+            "hints": hints,
             "by_level": by_level,
+            "badges": self._badges(s, solved, hints, by_level, first_bloods, self.store.first_try_ids(s.id, pid)),
             "team": self._team_info(pid),
             "classes": [self._class_info(c, pid) for c in self.store.classes_for(pid)],
         }
+
+    @staticmethod
+    def _badges(s: Season, solved: list, hints: list, by_level: list, first_bloods: int, first_try: list) -> list[dict]:
+        """What the player has earned, in a fixed order. `n` is a count where the badge has one."""
+        out = []
+        if first_bloods:
+            out.append({"id": "first_blood", "n": first_bloods})
+        if first_try:
+            out.append({"id": "first_try", "n": len(first_try)})
+        out += [{"id": "level", "level": lv["level"]} for lv in by_level if lv["total"] and lv["solved"] == lv["total"]]
+        if len(solved) == len(s.challenges):
+            out.append({"id": "all_clear"})
+            if not set(hints) & set(solved):
+                out.append({"id": "no_hints"})
+        return out
 
     # ---- playing -------------------------------------------------------------
     def submit(self, player: dict, sid: str | None, challenge_id, sql: str, lang: str | None) -> dict:

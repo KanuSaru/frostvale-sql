@@ -1,0 +1,115 @@
+name: backup
+
+# Nightly backup of the production database (Neon) during the season: every night in December,
+# plus Jan 1–7 so the final standings are kept. Runs at 08:17 UTC = 03:17 Colombia, a quiet hour.
+#
+# Needs two repository secrets (Settings → Secrets and variables → Actions → Secrets):
+#   DATABASE_URL       the Neon connection string; use the direct one (no "-pooler" in the host),
+#                      which Neon recommends for pg_dump
+#   BACKUP_PASSPHRASE  a long random passphrase, kept somewhere safe outside GitHub
+# Without either one the job skips with a notice instead of failing.
+#
+# The dump is encrypted before upload: this repo is public, and anyone signed in to GitHub has
+# read access to it, which is enough to download workflow artifacts. Never upload it unencrypted.
+#
+# Restore (see README, "Nightly backups in December"):
+#   gh run download <run-id> -n db-YYYY-MM-DD
+#   gpg -d -o frostvale.dump frostvale.dump.gpg
+#   pg_restore --clean --if-exists --no-owner -d "$DATABASE_URL" frostvale.dump   # into a Neon branch first
+
+on:
+  schedule:
+    - cron: "17 8 * 12 *"    # every night in December
+    - cron: "17 8 1-7 1 *"   # Jan 1–7, so the final standings are captured
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+# The secrets go only to the steps that use them, never to the upload action.
+jobs:
+  dump:
+    name: Dump, encrypt and upload
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check the season and the secrets
+        id: check
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          month=$(TZ=America/Bogota date +%m)
+          day=$(TZ=America/Bogota date +%-d)
+          echo "date=$(TZ=America/Bogota date +%F)" >> "$GITHUB_OUTPUT"
+          run=true
+          if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] && \
+             ! { [ "$month" = "12" ] || { [ "$month" = "01" ] && [ "$day" -le 7 ]; }; }; then
+            echo "::notice::Out of season ($(TZ=America/Bogota date '+%F %R') in Colombia): skipping."
+            run=false
+          fi
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::notice::The DATABASE_URL secret is not set: skipping the backup."
+            run=false
+          fi
+          if [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::notice::The BACKUP_PASSPHRASE secret is not set: skipping the backup (dumps are never uploaded unencrypted)."
+            run=false
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+      - name: Install the PostgreSQL client from PGDG
+        if: steps.check.outputs.run == 'true'
+        # pg_dump refuses to dump a server newer than itself, so install 17 (Neon runs 16 or 17)
+        # and, if the server is newer still, its own version too.
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+          server=$(/usr/lib/postgresql/17/bin/psql "$DATABASE_URL" -tAc 'show server_version_num')
+          major=$(( server / 10000 ))
+          echo "Server is PostgreSQL $major ($server)."
+          if [ "$major" -gt 17 ]; then
+            sudo apt-get install -y -qq "postgresql-client-$major"
+          else
+            major=17
+          fi
+          echo "PG_BIN=/usr/lib/postgresql/$major/bin" >> "$GITHUB_ENV"
+
+      - name: Dump and encrypt
+        if: steps.check.outputs.run == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          umask 077
+          mkdir -p out
+          "$PG_BIN/pg_dump" --format=custom --no-owner --no-privileges \
+            --dbname="$DATABASE_URL" --file=frostvale.dump
+          # The passphrase goes in on stdin, not on the command line, so it isn't in the process list.
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 --output out/frostvale.dump.gpg frostvale.dump
+          rm -f frostvale.dump
+          # Check that the encrypted file decrypts to a dump pg_restore can read.
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 \
+            --decrypt out/frostvale.dump.gpg | "$PG_BIN/pg_restore" --list > /dev/null
+          ls -l out
+
+      - name: Upload
+        if: steps.check.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-${{ steps.check.outputs.date }}
+          path: out/frostvale.dump.gpg
+          retention-days: 30
+          if-no-files-found: error

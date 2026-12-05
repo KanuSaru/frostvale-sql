@@ -19,6 +19,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="alternate" hreflang="en" href="?lang=en">
 <link rel="alternate" hreflang="es" href="?lang=es">
 <link rel="preload" href="fonts/atkinson-hyperlegible-400-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -86,6 +87,11 @@
         <span class="me-stats" id="meStats"></span>
       </div>
       <div class="me-levels" id="meLevels" data-i18n-aria="levelProgress" role="group" aria-label="Progress by level"></div>
+      <ul class="me-badges" id="meBadges" data-i18n-aria="badgesLabel" aria-label="Badges"></ul>
+      <section class="recap" id="meRecap" hidden aria-labelledby="recapTitle">
+        <h3 id="recapTitle" data-i18n="recapTitle">Your season</h3>
+        <ul id="recapFacts"></ul>
+      </section>
       <p class="me-team" id="meTeam"></p>
       <div class="token-box" id="tokenBox" hidden>
         <p id="tokenIntro"></p>
@@ -159,6 +165,14 @@
       </div>
     </details>
 
+    <section class="warmup" id="warmup" hidden aria-labelledby="warmupTitle">
+      <div class="warmup-head">
+        <h2 id="warmupTitle" data-i18n="warmupTitle">Warm-up: no points, just the controls</h2>
+        <button type="button" class="linkish" id="warmupSkip" data-i18n="warmupSkip">Skip</button>
+      </div>
+      <ol class="warmup-steps" id="warmupSteps"></ol>
+    </section>
+
     <article class="case" id="case" tabindex="-1" hidden>
       <div class="case-head">
         <div class="case-meta" id="caseMeta"></div>
@@ -187,12 +201,17 @@
             </div>
           </div>
           <button class="ghost" id="reviewBtn" type="button" hidden data-i18n="reviewBtn">Explanation and solution</button>
+          <button class="ghost format-btn" id="formatBtn" type="button" data-i18n="formatBtn">Format</button>
         </div>
       </div>
       <p class="try-note" id="tryNote"></p>
-      <p class="kbd" data-i18n="kbd">Ctrl/⌘ + Enter to try · Ctrl + Space for suggestions · Alt/⌥ + ↑ ↓ to change challenge</p>
+      <p class="kbd" data-i18n="kbd">Ctrl/⌘ + Enter to try · Ctrl + Space for suggestions · Alt/⌥ + ↑ ↓ to change challenge · Shift + Alt + F to format</p>
 
       <div id="verdict" class="verdict info" role="status" aria-live="polite"><span class="mark">…</span><div><p></p></div></div>
+      <details class="history" id="history" hidden>
+        <summary id="historySummary"></summary>
+        <ol class="history-list" id="historyList"></ol>
+      </details>
       <div id="hint" class="reveal" hidden><span class="label" data-i18n="hint">Hint</span><p id="hintText"></p></div>
       <div id="hint2Confirm" class="reveal confirm" hidden>
         <p id="hint2ConfirmText"></p>
@@ -209,7 +228,7 @@
 
       <div class="results" id="results" hidden>
         <div class="results-head" id="resultsHead"></div>
-        <div class="table-scroll"><table id="resultsTable" translate="no"></table></div>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="resultsHead"><table id="resultsTable" translate="no"></table></div>
       </div>
     </article>
     </div>
@@ -302,9 +321,9 @@
           </table>
         </div>
         <div id="classProgress" hidden>
-          <h3 data-i18n="progressTitle">Who got stuck where</h3>
+          <h3 id="progressHead" data-i18n="progressTitle">Who got stuck where</h3>
           <p class="muted legend" data-i18n-html="progressLegend"></p>
-          <div class="table-scroll progress-scroll"><table class="progress-grid" id="progressTable"></table></div>
+          <div class="table-scroll progress-scroll" tabindex="0" role="region" aria-labelledby="progressHead"><table class="progress-grid" id="progressTable"></table></div>
         </div>
         <div><button type="button" class="linkish" id="classLeave" data-i18n="leaveClass">Leave this class</button></div>
       </div>
@@ -320,7 +339,9 @@
 <script src="js/i18n.js"></script>
 <script src="js/sqlrunner.js"></script>
 <script src="js/editor.js"></script>
+<script src="js/format.js"></script>
 <script src="js/diagram.js"></script>
 <script src="js/app.js"></script>
+<script src="js/pwa.js" defer></script>
 </body>
 </html>

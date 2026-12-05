@@ -28,9 +28,12 @@ Un reto de SQL navideño: 15 retos en el taller de Santa (duendes, juguetes, ped
 - **Equipos.** Hasta cuatro jugadores (`TEAM_MAX_SIZE`) comparten un código. El equipo suma cada reto una vez, desde que lo resuelve un integrante estando en el equipo.
 - **Enlaces a un reto.** `#challenges/7` abre el reto 7, así puedes compartir un enlace directo a él. Alt+↑ y Alt+↓ (⌥ en Mac) pasan de un reto a otro.
 - **Clases.** Cualquiera puede crear una clase, para un curso, un club o un grupo de amigos, y compartir el código. Los miembros ven la clasificación de la clase; quien la creó además ve una tabla de quién resolvió cada reto, quién se atascó y quién usó la pista 2. Sirve durante la temporada y después, como práctica.
+- **Calentamiento.** Quien entra por primera vez recibe tres pasos con Probar (correr una consulta, ver un error, contar filas) antes del reto 1. No da puntos y se puede saltar.
+- **Ayudas del editor.** Formatear (Shift+Alt+F) ordena la consulta por cláusulas, y cada reto guarda en el navegador tus últimos 10 envíos, listos para volver a cargarlos.
+- **Instalable, y Probar funciona sin conexión.** El sitio es una PWA. Sin conexión abre la temporada de la última visita, así que Probar sigue funcionando; enviar y la clasificación necesitan el servidor.
 - **Guía rápida de SQL.** Junto al editor: ejemplos desde `WHERE` hasta funciones de ventana y `WITH RECURSIVE`, que pasan al editor con un clic.
-- **Tarjeta para compartir.** El jugador puede descargar o compartir una imagen con su alias, retos resueltos, puntos y puesto.
-- **Competencia.** Una insignia para quien resuelve primero cada reto, porcentaje de acierto por reto, progreso por nivel y clasificación final con podio y estadísticas.
+- **Tarjeta para compartir.** El jugador puede descargar o compartir una imagen con su alias, retos resueltos, puntos, puesto e insignias. Al cerrar la temporada se vuelve un resumen con el puesto final y el reto más difícil que resolvió.
+- **Competencia.** Insignias (primero en resolver, al primer intento, nivel completo, todos los retos, sin segundas pistas), clasificación en vivo que marca quién subió, porcentaje de acierto por reto, progreso por nivel y clasificación final con podio y estadísticas.
 - **Al cerrar la temporada.** Cada temporada queda en línea como práctica: las soluciones, las pistas pagas y las explicaciones se vuelven públicas, y las respuestas se califican sin sumar puntos.
 - No hay correo ni contraseña: al registrarse, cada jugador recibe un código de acceso.
 
@@ -101,8 +104,10 @@ backend/
   pack_secrets.py
 docs/            el sitio: index.html, styles.css, config.js, js/ (app, editor, diagrama, motor SQL, i18n),
                  vendor/sql.js, fonts/, los íconos y og.png (la vista previa del enlace)
+                 manifest.webmanifest y sw.js (instalable, Probar funciona sin conexión)
 e2e/             prueba en navegador contra el API real
 tools/og/        el generador de la vista previa del enlace (python tools/og/make_og.py)
+tools/icons/     los íconos de la app (python tools/icons/make_icons.py)
 ```
 
 ## Correr en local
@@ -123,7 +128,7 @@ En otra terminal:
 cd docs && python -m http.server 5500
 ```
 
-Abre http://localhost:5500. En `localhost` el sitio apunta solo a `http://127.0.0.1:8000`. Para la prueba en navegador: `pip install playwright && python -m playwright install chromium && python e2e/test_site.py`.
+Abre http://localhost:5500. En `localhost` el sitio apunta solo a `http://127.0.0.1:8000`. Para la prueba en navegador: `pip install playwright && python -m playwright install chromium && python e2e/test_site.py`. La revisión de accesibilidad se corre igual: `python e2e/test_a11y.py`.
 
 ## Desplegar
 
@@ -154,11 +159,33 @@ Los límites de uso se guardan en la base de datos, así que se mantienen entre 
 
 ### 3. Integración continua
 
-Agrega el secreto `SEASON_SECRETS` en **Settings → Secrets and variables → Actions**. Cada push corre las reglas del juego en SQLite y en Postgres, las pruebas de FastAPI y una prueba en navegador de la página real contra el API real.
+Agrega el secreto `SEASON_SECRETS` en **Settings → Secrets and variables → Actions**. Cada push corre las reglas del juego en SQLite y en Postgres, las pruebas de FastAPI y una prueba en navegador de la página real contra el API real, más una revisión de accesibilidad con axe-core de sus estados principales (`e2e/test_a11y.py`, WCAG 2.1 AA, falla ante problemas graves o críticos). Un job de Lighthouse, que no necesita el secreto, exige a la página los puntajes de `lighthouserc.json`: rendimiento y buenas prácticas 90+, accesibilidad 95+.
 
 ### 4. Mantener el API despierto en diciembre
 
 [`keep-warm.yml`](.github/workflows/keep-warm.yml) consulta `/api/health` cada 5 minutos de 07:00 a 23:00 hora de Colombia durante la temporada (del 1 de diciembre al 1 de enero), para que quien juegue de día no espere a que el servidor despierte. No corre todo el día porque las 750 horas gratuitas al mes de Render se comparten entre todos los servicios gratuitos de la cuenta, y si se acaban, todos quedan suspendidos hasta el mes siguiente: esta franja gasta unas 500 horas y deja el resto para los demás servicios. Para cambiar el horario, edita sus líneas `cron` (están en UTC); para detenerlo, desactiva el workflow en la pestaña **Actions**. La variable de repositorio opcional `API_URL` lo apunta a otro servidor. GitHub desactiva los workflows programados de un repo público tras 60 días sin actividad, así que antes de diciembre comprueba en la pestaña **Actions** que siga activo.
+
+### 5. Copias de seguridad nocturnas en diciembre
+
+[`backup.yml`](.github/workflows/backup.yml) copia la base de datos cada noche de la temporada a las 03:17 hora de Colombia, del 1 de diciembre al 7 de enero (la primera semana de enero guarda las clasificaciones finales). Necesita dos secretos en **Settings → Secrets and variables → Actions**:
+
+| Secreto | Valor |
+|---|---|
+| `DATABASE_URL` | la cadena de conexión de Neon (la directa, sin `-pooler` en el host, es la que Neon recomienda para `pg_dump`) |
+| `BACKUP_PASSPHRASE` | una frase de paso larga y aleatoria (`openssl rand -base64 32`); guarda una copia fuera de GitHub, porque sin ella las copias no se pueden leer |
+
+Si falta alguno, la ejecución se omite con un aviso. Instala `pg_dump` 17 desde el repositorio apt de PostgreSQL (uno más nuevo si el servidor de Neon lo es), hace un volcado `--format=custom --no-owner --no-privileges`, lo cifra con GPG (AES-256) y comprueba que se descifra, y lo sube como el artefacto `db-AAAA-MM-DD`, que se guarda 30 días. Va cifrado porque este repo es público: cualquiera con sesión en GitHub puede descargar los artefactos de los workflows de un repo público, y el volcado tiene alias, colegios y hashes de tokens de los jugadores. Para hacer una copia fuera del horario, córrelo desde la pestaña **Actions** (**Run workflow**).
+
+Para restaurar, descárgala y descífrala, y cárgala primero en una [rama de Neon](https://neon.com/docs/introduction/branching), revísala ahí y solo entonces en la principal:
+
+```bash
+gh run list --workflow backup.yml                 # busca la ejecución
+gh run download <run-id> -n db-2026-12-24         # trae frostvale.dump.gpg
+gpg -d -o frostvale.dump frostvale.dump.gpg       # pide BACKUP_PASSPHRASE
+pg_restore --clean --if-exists --no-owner -d "$BRANCH_DATABASE_URL" frostvale.dump
+```
+
+`--clean` borra las tablas antes de recrearlas, así que se reemplaza lo que tenga la base de datos de destino.
 
 ## Moderación
 
@@ -183,7 +210,7 @@ Las rutas marcadas con 🔑 requieren `Authorization: Bearer <código de acceso>
 | GET | `/api/seasons/{sid}` | Las dos bases con metadatos de tablas, enunciados, pistas gratis y estadísticas; al cerrar, también soluciones, pistas pagas, explicaciones y un resumen |
 | GET | `/api/seasons/{sid}/stats` | Quién resolvió, quién lo intentó y quién resolvió primero cada reto |
 | GET | `/api/seasons/{sid}/leaderboard?kind=players\|teams` | Top 100 |
-| GET | `/api/seasons/{sid}/me` 🔑 | Puntos, puesto, retos resueltos, pistas usadas, progreso por nivel, equipo y clases |
+| GET | `/api/seasons/{sid}/me` 🔑 | Puntos, puesto, retos resueltos, pistas usadas, progreso por nivel, insignias, equipo y clases |
 | POST | `/api/seasons/{sid}/submit` 🔑 | Califica `{challenge_id, sql, lang}` |
 | POST | `/api/seasons/{sid}/hints` (🔑) | La pista paga de `{challenge_id, lang}` |
 | GET | `/api/seasons/{sid}/challenges/{id}/review` (🔑) | Explicación y solución de referencia, al resolver o al cerrar la temporada |

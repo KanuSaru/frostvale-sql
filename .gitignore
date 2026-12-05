@@ -16,3 +16,6 @@ __pycache__/
 .DS_Store
 .neon
 node_modules/
+
+# Lighthouse CI reports
+.lighthouseci/

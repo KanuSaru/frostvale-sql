@@ -261,6 +261,33 @@ def run_wide(shots: Path | None):
         expect(page.locator("#sql")).to_have_value(f"SELECT {tables[1]['columns'][1]['name']} FROM {tables[1]['name']}")
         expect(page.locator("#sqlSuggest")).to_be_hidden()
 
+        # the warm-up walks a new player through Try before challenge 1, then gets out of the way
+        page.evaluate("localStorage.removeItem('frostvale-warmup')")  # Try above already did step 1
+        page.reload()
+        expect(page.locator("#warmup")).to_be_visible(timeout=30000)
+        page.click("#warmType")
+        page.click("#tryBtn")
+        expect(page.locator("#warmupSteps li.done")).to_have_count(1)
+        page.fill("#sql", "SELEC 1")
+        page.click("#tryBtn")
+        expect(page.locator("#warmupSteps li.done")).to_have_count(2)
+        table = page.locator("#warmupSteps li.now code").first.inner_text()
+        page.fill("#sql", f"SELECT COUNT(*) FROM {table}")
+        page.click("#tryBtn")
+        page.click("#warmStart")
+        expect(page.locator("#warmup")).to_be_hidden()
+        expect(page.locator("#caseTitle")).to_have_text(title(1))
+        page.goto(SITE + "#challenges/3")
+        expect(page.locator("#caseTitle")).to_have_text(title(3))
+
+        # Format lays the query out, and Undo takes it back
+        page.fill("#sql", "select name from t where a>1 and b<2")
+        page.click("#formatBtn")
+        expect(page.locator("#sql")).to_have_value("SELECT name\nFROM t\nWHERE a > 1\n  AND b < 2")
+        page.focus("#sql")
+        page.keyboard.press("Control+z")
+        expect(page.locator("#sql")).to_have_value("select name from t where a>1 and b<2")
+
         # the SQL pane puts an example in the editor
         page.click("#sideTabs button[data-side=guide]")
         page.fill("#sql", "")
@@ -296,6 +323,9 @@ def run_wide(shots: Path | None):
         page.keyboard.press("Alt+ArrowUp")
         expect(page.locator("#caseTitle")).to_have_text(title(4))
 
+        # badges: challenge 1 and 3 went in on the first try
+        expect(page.locator("#meBadges")).to_contain_text("First try ×2")
+
         # a wrong answer with every row twice gets its repeated rows marked
         page.click(".chip[data-i='0']")
         once = answer(1).strip().rstrip(";")
@@ -303,6 +333,12 @@ def run_wide(shots: Path | None):
         page.click("#submitBtn")
         expect(page.locator("#verdict .mark-note")).to_be_visible()
         assert page.locator("#resultsTable tr.off").count() > 0
+
+        # past submissions to this challenge come back with one click
+        expect(page.locator("#historySummary")).to_have_text("Your submissions here (2)")
+        page.click("#historySummary")
+        page.click("#historyList [data-use='1']")
+        expect(page.locator("#sql")).to_have_value(answer(1).strip())
 
         # the share card is drawn in the page
         page.click("#shareBtn")

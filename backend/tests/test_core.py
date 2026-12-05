@@ -397,6 +397,31 @@ class GameTests(unittest.TestCase):
         self.assertEqual(self.game.unlock_hint(ana, None, 1, "en")["cost"], 0)
         self.assertEqual(self.game.me(ana, None)["points"], 325)
 
+    def test_badges(self):
+        ana, beto = self.join("Ana"), self.join("Beto")
+        self.assertEqual(self.game.me(ana, None)["badges"], [])
+        self.game.submit(beto, None, 2, "SELEC 1", "en")  # a broken query counts as an attempt
+        for cid in (1, 2):
+            self.clock.now += 1000
+            self.solve(beto, cid)
+        self.clock.now += 1000
+        self.solve(ana, 2)
+        self.assertEqual(self.game.me(beto, None)["badges"], [{"id": "first_blood", "n": 2}, {"id": "first_try", "n": 1}])
+        self.assertEqual(self.game.me(ana, None)["badges"], [{"id": "first_try", "n": 1}])
+        first_level = SEASON.levels[0]["id"]
+        for c in SEASON.challenges:
+            if c["level"] == first_level:
+                self.clock.now += 61_000  # past the submit rate limit
+                self.solve(ana, c["id"])
+        self.assertIn({"id": "level", "level": first_level}, self.game.me(ana, None)["badges"])
+        self.game.unlock_hint(ana, None, SEASON.challenges[-1]["id"], "en")
+        for c in SEASON.challenges:
+            self.clock.now += 61_000
+            self.solve(ana, c["id"])
+        ids = [b["id"] for b in self.game.me(ana, None)["badges"]]
+        self.assertIn("all_clear", ids)
+        self.assertNotIn("no_hints", ids)  # hint 2 was bought for one of them
+
     def test_review_unlocks_after_solving(self):
         ana = self.join("Ana")
         self.assertApiError("need_auth", self.game.review, None, None, 1, "en")

@@ -28,9 +28,12 @@ A Christmas SQL challenge: 15 challenges set in Santa's workshop (elves, toys, g
 - **Teams.** Up to four players (`TEAM_MAX_SIZE`) share one code. A team scores each challenge once, from the moment a member solves it while on the team.
 - **Links to a challenge.** `#challenges/7` opens challenge 7, so you can share a link straight to it. Alt+↑ and Alt+↓ (⌥ on a Mac) move between challenges.
 - **Classes.** Anyone can create a class, for a course, a club or a group of friends, and share its code. Members get a class leaderboard; whoever created it also gets a grid of who solved or got stuck on each challenge, and who used hint 2. It works during a season and afterwards, for practice.
+- **Warm-up.** A first-time player gets three steps with Try (run a query, see an error, count rows) before challenge 1. No points; it can be skipped.
+- **Editor helpers.** Format (Shift+Alt+F) lays a query out by clause, and each challenge keeps your last 10 submissions in the browser, ready to load again.
+- **Installable, and Try works offline.** The site is a PWA. Without a connection it opens the season from the last visit, so Try still runs; submitting and the leaderboard need the server.
 - **SQL quick reference.** Beside the editor: examples from `WHERE` to window functions and `WITH RECURSIVE`, which go into the editor with a click.
-- **Share card.** Players can download or share an image with their alias, challenges solved, points and rank.
-- **Competition.** A badge for the first player to solve each challenge, solve rates per challenge, progress by level, and final standings with podium and season stats.
+- **Share card.** Players can download or share an image with their alias, challenges solved, points, rank and badges. After the season it becomes a recap with the final place and the hardest challenge they solved.
+- **Competition.** Badges (first to solve, first try, a level complete, all challenges, no second hints), a live leaderboard that marks who moved up, solve rates per challenge, progress by level, and final standings with podium and season stats.
 - **After the season.** Each season stays online as practice: solutions, paid hints and explanations become public, and answers are graded but don't score.
 - No email or password: each player gets an access code when they sign up.
 
@@ -101,8 +104,10 @@ backend/
   pack_secrets.py
 docs/            the site: index.html, styles.css, config.js, js/ (app, editor, diagram, sql runner, i18n),
                  vendor/sql.js, fonts/, the icons and og.png (the link preview)
+                 manifest.webmanifest and sw.js (installable, Try works offline)
 e2e/             browser test against the real API
 tools/og/        the link-preview generator (python tools/og/make_og.py)
+tools/icons/     the app icons (python tools/icons/make_icons.py)
 ```
 
 ## Run locally
@@ -123,7 +128,7 @@ In another terminal:
 cd docs && python -m http.server 5500
 ```
 
-Open http://localhost:5500. On `localhost` the site talks to `http://127.0.0.1:8000` automatically. For the browser test: `pip install playwright && python -m playwright install chromium && python e2e/test_site.py`.
+Open http://localhost:5500. On `localhost` the site talks to `http://127.0.0.1:8000` automatically. For the browser test: `pip install playwright && python -m playwright install chromium && python e2e/test_site.py`. The accessibility check runs the same way: `python e2e/test_a11y.py`.
 
 ## Deploy
 
@@ -154,11 +159,33 @@ Rate limits are stored in the database, so they hold across restarts. Any host t
 
 ### 3. Continuous integration
 
-Add the `SEASON_SECRETS` secret under **Settings → Secrets and variables → Actions**. Every push then runs the game rules on SQLite and on Postgres, the FastAPI tests, and a browser test of the real page against the real API.
+Add the `SEASON_SECRETS` secret under **Settings → Secrets and variables → Actions**. Every push then runs the game rules on SQLite and on Postgres, the FastAPI tests, and a browser test of the real page against the real API, plus an axe-core accessibility check of its main states (`e2e/test_a11y.py`, WCAG 2.1 AA, fails on serious or critical issues). A Lighthouse job, which needs no secret, holds the page to the scores in `lighthouserc.json`: performance and best practices 90+, accessibility 95+.
 
 ### 4. Keeping the API awake in December
 
 [`keep-warm.yml`](.github/workflows/keep-warm.yml) pings `/api/health` every 5 minutes from 07:00 to 23:00 Colombia time during the season (Dec 1 to Jan 1), so daytime players don't wait for the server to wake. It doesn't run around the clock because Render's 750 free hours a month are shared by every free service in the workspace, and using them up suspends all of them until the next month: this window takes about 500 hours and leaves the rest for the other services. To change the hours, edit its `cron` lines (they're in UTC); to stop it, disable the workflow in the **Actions** tab. The optional `API_URL` repository variable points it at another server. GitHub disables scheduled workflows in a public repo after 60 days without activity, so before December check that it's still enabled in the **Actions** tab.
+
+### 5. Nightly backups in December
+
+[`backup.yml`](.github/workflows/backup.yml) dumps the database every night of the season at 03:17 Colombia time, from Dec 1 to Jan 7 (the first week of January keeps the final standings). It needs two secrets under **Settings → Secrets and variables → Actions**:
+
+| Secret | Value |
+|---|---|
+| `DATABASE_URL` | the Neon connection string (the direct one, without `-pooler` in the host, is the one Neon recommends for `pg_dump`) |
+| `BACKUP_PASSPHRASE` | a long random passphrase (`openssl rand -base64 32`); keep a copy outside GitHub, because without it the backups can't be read |
+
+Without either one the run is skipped with a notice. It installs `pg_dump` 17 from the PostgreSQL apt repository (a newer one if Neon's server is newer), makes a `--format=custom --no-owner --no-privileges` dump, encrypts it with GPG (AES-256) and checks that it decrypts, then uploads it as the artifact `db-YYYY-MM-DD`, kept for 30 days. It's encrypted because this repo is public: anyone signed in to GitHub can download a public repo's workflow artifacts, and the dump has player aliases, schools and token hashes. To make one outside the schedule, run it from the **Actions** tab (**Run workflow**).
+
+To restore, download and decrypt it, then load it into a [Neon branch](https://neon.com/docs/introduction/branching) first, check it there, and only then into the main one:
+
+```bash
+gh run list --workflow backup.yml                 # find the run
+gh run download <run-id> -n db-2026-12-24         # gets frostvale.dump.gpg
+gpg -d -o frostvale.dump frostvale.dump.gpg       # asks for BACKUP_PASSPHRASE
+pg_restore --clean --if-exists --no-owner -d "$BRANCH_DATABASE_URL" frostvale.dump
+```
+
+`--clean` drops the tables before recreating them, so whatever the target database holds is replaced.
 
 ## Moderation
 
@@ -183,7 +210,7 @@ Routes marked 🔑 need `Authorization: Bearer <access code>`; (🔑) means opti
 | GET | `/api/seasons/{sid}` | Both databases with table metadata, statements, free hints, stats; after the season, also solutions, paid hints, explanations and a summary |
 | GET | `/api/seasons/{sid}/stats` | Solvers, attempters and the first solver of each challenge |
 | GET | `/api/seasons/{sid}/leaderboard?kind=players\|teams` | Top 100 |
-| GET | `/api/seasons/{sid}/me` 🔑 | Points, rank, solved challenges, hints used, progress by level, team and classes |
+| GET | `/api/seasons/{sid}/me` 🔑 | Points, rank, solved challenges, hints used, progress by level, badges, team and classes |
 | POST | `/api/seasons/{sid}/submit` 🔑 | Grades `{challenge_id, sql, lang}` |
 | POST | `/api/seasons/{sid}/hints` (🔑) | The paid hint for `{challenge_id, lang}` |
 | GET | `/api/seasons/{sid}/challenges/{id}/review` (🔑) | Explanation and reference solution, once solved or after the season |

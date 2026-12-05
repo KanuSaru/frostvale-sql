@@ -280,6 +280,16 @@ class Store:
         )
         return [r["challenge_id"] for r in rows]
 
+    def first_try_ids(self, season_id: str, player_id: int) -> list[int]:
+        """Challenges whose first submission by the player (failed queries included) was correct."""
+        rows = self.db.query(
+            "SELECT s.challenge_id FROM submissions s WHERE s.season_id = ? AND s.player_id = ? AND s.correct = 1 "
+            "AND NOT EXISTS (SELECT 1 FROM submissions p WHERE p.season_id = s.season_id AND p.player_id = s.player_id "
+            "AND p.challenge_id = s.challenge_id AND p.id < s.id) ORDER BY s.challenge_id",
+            (season_id, player_id),
+        )
+        return [r["challenge_id"] for r in rows]
+
     def season_points(self, season_id: str, player_id: int) -> int:
         row = self.db.one(
             "SELECT COALESCE(SUM(points), 0) AS points FROM solves WHERE season_id = ? AND player_id = ?",

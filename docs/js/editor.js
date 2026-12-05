@@ -194,7 +194,7 @@ window.SVEditor = (function () {
     });
     textarea.addEventListener("keydown", e => {
       const mod = e.ctrlKey || e.metaKey;
-      if (!pop.hidden) {
+      if (!pop.hidden && !e.altKey) { // Alt+arrows belong to the page (change challenge)
         if (e.key === "ArrowDown") { e.preventDefault(); return move(1); }
         if (e.key === "ArrowUp") { e.preventDefault(); return move(-1); }
         if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); return accept(); }

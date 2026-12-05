@@ -2,6 +2,7 @@
 
     pip install -r backend/requirements.txt playwright && python -m playwright install chromium
     python e2e/test_site.py
+    E2E_BROWSER=firefox python e2e/test_site.py   # after: python -m playwright install firefox
 
 It copies the season with dates moved around today (so it's live), starts the API
 with uvicorn and serves docs/ on port 5500. With --no-servers it assumes both are
@@ -23,6 +24,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
+BROWSER = os.environ.get("E2E_BROWSER", "chromium")  # chromium, firefox or webkit
 sys.path.insert(0, str(ROOT / "backend"))
 from app.config import Settings  # noqa: E402
 from app.judge import Judge  # noqa: E402
@@ -91,7 +93,7 @@ def run(shots: Path | None):
     seasons = call("GET", "/api/seasons")
     sid = seasons["current"]
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = getattr(p, BROWSER).launch()
         page = browser.new_page(viewport={"width": 400, "height": 900})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -194,9 +196,10 @@ def run(shots: Path | None):
 
 
 def run_wide(shots: Path | None):
-    """The desktop layout: Try, the Tables pane, deep links, keyboard tabs, the access-code box, Next."""
+    """The desktop layout: Try, the Tables pane, the SQL guide, deep links, keyboard tabs,
+    the access-code box, Next, Alt+arrows, the marks on a wrong answer and the share card."""
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = getattr(p, BROWSER).launch()
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -258,6 +261,12 @@ def run_wide(shots: Path | None):
         expect(page.locator("#sql")).to_have_value(f"SELECT {tables[1]['columns'][1]['name']} FROM {tables[1]['name']}")
         expect(page.locator("#sqlSuggest")).to_be_hidden()
 
+        # the SQL pane puts an example in the editor
+        page.click("#sideTabs button[data-side=guide]")
+        page.fill("#sql", "")
+        page.click("#guideSide .guide-item >> nth=0")
+        expect(page.locator("#sql")).to_have_value(re.compile(r"^SELECT .+ FROM t WHERE"))
+
         # after joining, the access code can be put away
         page.fill("#aliasInput", "Wide")
         page.click("#joinBtn")
@@ -279,6 +288,28 @@ def run_wide(shots: Path | None):
         page.click("#nextBtn")
         expect(page.locator("#caseTitle")).to_have_text(title(4))
         expect(page).to_have_url(re.compile(r"#challenges/4$"))
+
+        # Alt+↓ / Alt+↑ change challenge, even from the editor
+        page.focus("#sql")
+        page.keyboard.press("Alt+ArrowDown")
+        expect(page.locator("#caseTitle")).to_have_text(title(5))
+        page.keyboard.press("Alt+ArrowUp")
+        expect(page.locator("#caseTitle")).to_have_text(title(4))
+
+        # a wrong answer with every row twice gets its repeated rows marked
+        page.click(".chip[data-i='0']")
+        once = answer(1).strip().rstrip(";")
+        page.fill("#sql", f"SELECT * FROM ({once}) UNION ALL SELECT * FROM ({once})")
+        page.click("#submitBtn")
+        expect(page.locator("#verdict .mark-note")).to_be_visible()
+        assert page.locator("#resultsTable tr.off").count() > 0
+
+        # the share card is drawn in the page
+        page.click("#shareBtn")
+        expect(page.locator("#shareBox")).to_be_visible()
+        page.wait_for_function("document.getElementById('shareImg').naturalWidth === 1200")
+        page.click("#shareCloseBtn")
+        expect(page.locator("#shareBtn")).to_be_focused()
         if shots:
             page.screenshot(path=str(shots / "e2e-wide.png"), full_page=True)
 

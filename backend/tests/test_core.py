@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app.config import Settings  # noqa: E402
 from app.db import SqliteDatabase  # noqa: E402
 from app.i18n import LANGS, MESSAGES, pick_lang, t  # noqa: E402
-from app.judge import Judge, QueryError  # noqa: E402
+from app.judge import Judge, QueryError, QueryResult, compare  # noqa: E402
 from app.seasons import load_seasons, pack_secrets  # noqa: E402
 from app.service import ApiError, Game  # noqa: E402
 from app.store import Store  # noqa: E402
@@ -191,6 +191,17 @@ class JudgeTests(unittest.TestCase):
                 with self.subTest(season=s.id, check=i, expect=chk["expect"]):
                     verdict = JUDGES[s.id].grade(chk["challenge"], chk["sql"], chk["lang"]).verdict
                     self.assertEqual(verdict.code, chk["expect"])
+
+    def test_feedback_details_point_at_the_players_own_result(self):
+        """The counts and the first misplaced row go to the page; nothing from the expected rows does."""
+        ch = {"ordered": True, "columns": {"en": "name, age", "es": "nombre, edad"}}
+        exp = QueryResult(["name", "age"], [["a", 3], ["b", 2], ["c", 1]])
+        order = compare(ch, QueryResult(["name", "age"], [["a", 3], ["c", 1], ["b", 2]]), exp, "en")
+        self.assertEqual((order.code, order.params), ("order", {"first_off": 1}))
+        dup = compare(ch, QueryResult(["name", "age"], [["a", 3], ["b", 2], ["b", 2], ["c", 1]]), exp, "en")
+        self.assertEqual((dup.code, dup.params), ("duplicate_rows", {"got": 4, "expected": 3}))
+        for v in (order, dup):
+            self.assertNotIn("rows", v.params)
 
     def test_errors(self):
         big = biggest_table("en")

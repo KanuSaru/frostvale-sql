@@ -108,6 +108,7 @@ def test_hidden_check_message(client):
     h = register(client)
     r = client.post(f"/api/seasons/{SID}/submit", json={"challenge_id": 13, "sql": typed_in(13)}, headers=h).json()
     assert r["code"] == "hidden_mismatch" and r["message"].startswith("Right answer on this data")
+    assert r["details"] == {}  # nothing about the hidden data reaches the page
 
 
 def test_paid_hint_and_review_lock(client):

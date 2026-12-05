@@ -262,12 +262,88 @@ $("codeForm").addEventListener("submit", async e => {
 $("haveCodeBtn").onclick = () => { $("joinForm").hidden = true; $("codeForm").hidden = false; $("codeInput").focus(); };
 $("backToJoinBtn").onclick = () => { $("codeForm").hidden = true; $("joinForm").hidden = false; $("aliasInput").focus(); };
 $("showTokenBtn").onclick = () => showToken("tokenShow");
+
+// ---------- share card: the player's result as a 1200×630 image, drawn in the page ----------
+const SITE_URL = "https://frostvale.erickdonado.com";
+function shareText() {
+  return t("shareText", { n: me.solved.length, total: challenges.length, points: num(me.points), url: SITE_URL });
+}
+async function drawShareCard() {
+  const W = 1200, H = 630, cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const g = cv.getContext("2d");
+  await Promise.all(['400 120px "IM Fell English"', 'italic 400 40px "IM Fell English"', '400 30px "Atkinson Hyperlegible"', '700 30px "Atkinson Hyperlegible"']
+    .map(f => document.fonts.load(f).catch(() => {})));
+  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  g.fillStyle = css("--night"); g.fillRect(0, 0, W, H);
+  // the same light snow as the header, fading out halfway down
+  for (const [step, r, a] of [[157, 2, .55], [103, 1.5, .4], [229, 2.4, .3]]) {
+    for (let y = (step * .22) % step; y < H * .55; y += step) for (let x = (step * .18) % step; x < W; x += step) {
+      g.globalAlpha = a * (1 - y / (H * .55)); g.fillStyle = css("--snow");
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    }
+  }
+  g.globalAlpha = 1;
+  const icon = new Image(); icon.src = "favicon.svg";
+  try { await icon.decode(); g.drawImage(icon, W - 88 - 120, 72, 120, 120); } catch (e) {}
+  g.textBaseline = "alphabetic";
+  g.fillStyle = css("--gold"); g.font = 'italic 400 38px "IM Fell English"';
+  g.fillText(`Frostvale SQL, ${$("seasonName").textContent}`, 88, 118);
+  g.fillStyle = css("--snow"); g.font = '400 112px "IM Fell English"';
+  let alias = me.alias;
+  while (g.measureText(alias).width > W - 88 * 2 - 140 && alias.length > 4) alias = alias.slice(0, -2) + "…";
+  g.fillText(alias, 88, 240);
+  // three figures
+  const stats = [[`${me.solved.length}/${challenges.length}`, t("cardSolved")], [num(me.points), t("cardPoints")]];
+  if (me.position) stats.push([`#${me.position}`, t("cardRank")]);
+  let x = 88;
+  for (const [big, small] of stats) {
+    g.fillStyle = css("--gold"); g.font = '700 64px "Atkinson Hyperlegible"'; g.fillText(big, x, 360);
+    const w = g.measureText(big).width;
+    g.fillStyle = css("--frost"); g.font = '400 28px "Atkinson Hyperlegible"'; g.fillText(small, x, 400);
+    x += Math.max(w, g.measureText(small).width) + 72;
+  }
+  // progress by level
+  const bw = (W - 88 * 2 - 24 * (me.by_level.length - 1)) / me.by_level.length;
+  me.by_level.forEach((lv, i) => {
+    const level = levels.find(l => l.id === lv.level), bx = 88 + i * (bw + 24);
+    g.fillStyle = css("--frost"); g.font = '400 24px "Atkinson Hyperlegible"';
+    g.fillText(`${L(level ? level.name : { en: lv.level })}  ${lv.solved}/${lv.total}`, bx, 478);
+    g.fillStyle = css("--line"); g.fillRect(bx, 494, bw, 10);
+    g.fillStyle = css("--leaf"); g.fillRect(bx, 494, lv.total ? bw * lv.solved / lv.total : 0, 10);
+  });
+  g.fillStyle = css("--gold"); g.font = '400 26px "Atkinson Hyperlegible"';
+  g.fillText(SITE_URL.replace("https://", ""), 88, H - 56);
+  return new Promise(res => cv.toBlob(res, "image/png"));
+}
+let shareUrl = null;
+$("shareBtn").onclick = async () => {
+  if (!me) return;
+  $("shareBtn").setAttribute("aria-busy", "true");
+  try {
+    const blob = await drawShareCard();
+    if (shareUrl) URL.revokeObjectURL(shareUrl);
+    shareUrl = URL.createObjectURL(blob);
+    $("shareImg").src = shareUrl;
+    $("shareImg").alt = shareText();
+    $("shareDownload").href = shareUrl;
+    const file = new File([blob], "frostvale-result.png", { type: "image/png" });
+    $("shareNativeBtn").hidden = !(navigator.canShare && navigator.canShare({ files: [file] }));
+    $("shareNativeBtn").onclick = () => navigator.share({ files: [file], text: shareText() }).catch(() => {});
+    $("shareBox").hidden = false;
+    $("shareBtn").hidden = true;
+    $("shareDownload").focus();
+  } finally { $("shareBtn").removeAttribute("aria-busy"); }
+};
+$("shareCopyBtn").onclick = () => copyText(shareText(), $("shareCopyBtn"), null, "shareCopy");
+$("shareCloseBtn").onclick = () => { $("shareBox").hidden = true; $("shareBtn").hidden = false; $("shareBtn").focus(); };
 $("hideTokenBtn").onclick = () => { $("tokenBox").hidden = true; $("showTokenBtn").hidden = false; $("showTokenBtn").focus(); };
 $("copyTokenBtn").onclick = () => copyText(token, $("copyTokenBtn"), $("tokenValue"), "copyCode");
 $("logoutBtn").onclick = () => confirmTwice($("logoutBtn"), "logout", "logoutConfirm", () => {
   token = null; store.del(KEYS.token); me = null; solved = new Set(); hintsUsed = new Set();
   openClassId = null; classData = null;
   $("tokenBox").hidden = true; $("showTokenBtn").hidden = false;
+  $("shareBox").hidden = true; $("shareBtn").hidden = false;
   renderPlayer(); renderLevels(); renderGroups(); updateChallengeState(); renderBoard();
 });
 
@@ -450,7 +526,9 @@ async function submit() {
     if (r.error) { $("results").hidden = true; setVerdict("bad", `<strong>${t("sqlError")}</strong> ${esc(r.message)}`); return; }
     renderTable("results", r.columns, r.rows, r.total_rows);
     if (!r.correct) {
-      setVerdict("bad", `<strong>${t(r.code === "hidden_mismatch" ? "hiddenCheck" : "notYet")}</strong> ${esc(r.message)}`);
+      const mark = markResult(c, r);
+      setVerdict("bad", `<strong>${t(r.code === "hidden_mismatch" ? "hiddenCheck" : "notYet")}</strong> ${esc(r.message)}` +
+        (mark ? ` <span class="mark-note">${mark}</span>` : ""));
       return;
     }
     solved.add(c.id);
@@ -543,6 +621,20 @@ $("useSol").onclick = () => {
   editor.focus();
 };
 
+// Alt+↓ / Alt+↑ (⌥ on a Mac): next / previous challenge, from anywhere on the Challenges tab,
+// the editor included. Alt+←/→ stay the browser's Back and Forward.
+document.addEventListener("keydown", e => {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  const el = e.target;  // other fields keep Alt+arrows (dropdowns, caret moves on a Mac)
+  if (el !== $("sql") && (el.isContentEditable || ["INPUT", "SELECT", "TEXTAREA"].includes(el.tagName))) return;
+  if (panel("challenges").hidden || !challenges.length) return;
+  const to = current + (e.key === "ArrowDown" ? 1 : -1);
+  if (to < 0 || to >= challenges.length) return;
+  e.preventDefault();
+  loadChallenge(to);
+});
+
 $("levels").addEventListener("click", e => { const b = e.target.closest(".chip"); if (b) loadChallenge(+b.dataset.i); });
 $("submitBtn").onclick = submit;
 $("tryBtn").onclick = tryLocal;
@@ -552,6 +644,40 @@ async function refreshStats() {
 }
 
 // The sidebar's Tables pane: every table and column; a click adds the name to the query.
+// After a wrong answer, point at the part of the player's own result that's off. Only facts
+// about their rows and the public column list: never which rows the answer has.
+function markResult(c, r) {
+  const d = r.details || {};
+  const body = $("resultsTable").tBodies[0];
+  if (!body) return "";
+  const rows = [...body.rows];
+  if (r.code === "duplicate_rows") {
+    const seen = new Map();
+    r.rows.forEach((row, i) => { const k = JSON.stringify(row); seen.set(k, [...(seen.get(k) || []), i]); });
+    let n = 0;
+    for (const idx of seen.values()) if (idx.length > 1) idx.forEach(i => { if (rows[i]) { rows[i].classList.add("off"); n++; } });
+    return n ? t("markDup") : "";
+  }
+  if (r.code === "order" && Number.isInteger(d.first_off)) {
+    const row = rows[d.first_off];
+    if (!row) return t("markOrderFar", { n: d.first_off + 1 });  // past the preview
+    row.classList.add("off");
+    const box = row.closest(".table-scroll");
+    box.scrollTop = Math.max(0, row.offsetTop - box.clientHeight / 2);
+    return t("markOrder", { n: d.first_off + 1 });
+  }
+  // Too many columns, and exactly the extra ones have names outside the list: mark those.
+  // Anything else (too few, or other aliases) is left to the message.
+  if (r.code === "column_count" && d.got > d.expected) {
+    const want = L(c.columns).split(",").map(s => s.trim().toLowerCase());
+    const extra = [...$("resultsTable").tHead.rows[0].cells].filter(th => !want.includes(th.textContent.trim().toLowerCase()));
+    if (extra.length !== d.got - d.expected) return "";
+    extra.forEach(th => th.classList.add("off"));
+    return t("markCols");
+  }
+  return "";
+}
+
 function renderTablesRef() {
   if (!season) return;
   $("tablesList").innerHTML = L(season.schema).tables.map(tb => {
@@ -569,11 +695,61 @@ $("tablesList").addEventListener("click", e => {
   if (b && editor) editor.insertAtCaret(b.dataset.insert);
 });
 
+// SQL quick reference: generic examples in the order the challenges need them.
+const GUIDE = [
+  ["gBasics", [
+    ["SELECT name, age FROM t WHERE age > 30 AND name LIKE 'A%'", "gFilter"],
+    ["ORDER BY age DESC, name LIMIT 5", "gOrder"],
+    ["SELECT DISTINCT role FROM t", "gDistinct"],
+    ["WHERE x IS NULL", "gNull"],
+    ["COALESCE(x, 0)", "gCoalesce"],
+  ]],
+  ["gJoins", [
+    ["FROM a JOIN b ON b.a_id = a.id", "gJoin"],
+    ["FROM a LEFT JOIN b ON b.a_id = a.id", "gLeft"],
+    ["FROM t AS c JOIN t AS p ON p.id = c.parent_id", "gSelf"],
+  ]],
+  ["gGroups", [
+    ["SELECT g, COUNT(*), AVG(x) FROM t GROUP BY g", "gGroup"],
+    ["HAVING COUNT(*) > 2", "gHaving"],
+  ]],
+  ["gSub", [
+    ["WHERE x > (SELECT AVG(x) FROM t)", "gScalar"],
+    ["WHERE id IN (SELECT a_id FROM b)", "gIn"],
+    ["WITH big AS (SELECT * FROM t WHERE x > 10)\nSELECT COUNT(*) FROM big", "gCte"],
+    ["WITH RECURSIVE n(x) AS (\n  SELECT 1\n  UNION ALL\n  SELECT x + 1 FROM n WHERE x < 10\n)\nSELECT x FROM n", "gRecursive"],
+  ]],
+  ["gWindow", [
+    ["ROW_NUMBER() OVER (PARTITION BY g ORDER BY x DESC)", "gRowNumber"],
+    ["RANK() OVER (ORDER BY x DESC)", "gRank"],
+    ["SUM(x) OVER (ORDER BY day)", "gRunning"],
+  ]],
+  ["gMore", [
+    ["CASE WHEN x >= 10 THEN 'high' ELSE 'low' END", "gCase"],
+    ["first || ' ' || last", "gConcat"],
+    ["ROUND(AVG(x), 2)", "gRound"],
+    ["strftime('%Y', day)", "gDate"],
+  ]],
+];
+function renderGuide() {
+  const html = `<p class="guide-order">${t("gRunOrder")}</p>` + GUIDE.map(([title, items]) =>
+    `<section><h3>${t(title)}</h3>${items.map(([sql, note]) =>
+      `<button type="button" class="guide-item" data-insert="${esc(sql)}"><code translate="no">${esc(sql)}</code><span>${t(note)}</span></button>`).join("")}</section>`
+  ).join("");
+  $("guideSide").innerHTML = html;
+  $("guideMain").innerHTML = html;
+}
+["guideSide", "guideMain"].forEach(id => $(id).addEventListener("click", e => {
+  const b = e.target.closest("[data-insert]");
+  if (b && editor) editor.insertAtCaret(b.dataset.insert);
+}));
+
 function showSide(name) {
-  if (name !== "tables") name = "levels";
+  if (!["tables", "guide"].includes(name)) name = "levels";
   store.set(KEYS.side, name);
   $("sideLevels").hidden = name !== "levels";
   $("sideTables").hidden = name !== "tables";
+  $("sideGuide").hidden = name !== "guide";
   document.querySelectorAll("#sideTabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.side === name)));
 }
 document.querySelectorAll("#sideTabs button").forEach(b => { b.onclick = () => showSide(b.dataset.side); });
@@ -582,6 +758,7 @@ showSide(store.get(KEYS.side, "levels"));
 function renderSchema() {
   if (!season) return;
   renderTablesRef();
+  renderGuide();
   const tables = L(season.schema).tables;
   window.SVDiagram.render($("schemaDiagram"), tables, {
     rows: n => t("rowsCount", { n }),

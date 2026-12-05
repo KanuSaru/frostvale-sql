@@ -23,11 +23,13 @@ A Christmas SQL challenge: 15 challenges set in Santa's workshop (elves, toys, g
 - **Scoring.** Each challenge scores once. Failed attempts don't take points away. Ties go to whoever reached that score first.
 - **Hints.** The first hint is free. The second is more specific and takes 25% off that challenge (set per season with `hint_penalty`).
 - **Hidden check.** Every answer runs on the data players see and on a second, hidden dataset with the same tables. A query only counts if it's right on both, so typing the result in by hand fails.
-- **Feedback.** Wrong answers say what's off without giving the answer away: missing rows, extra rows, duplicates, columns in the wrong order, rows that differ, or the order.
+- **Feedback.** Wrong answers say what's off without giving the answer away: missing rows, extra rows, duplicates, columns in the wrong order, rows that differ, or the order. The page also marks the repeated rows, the first row out of place or the extra columns in the player's own result.
 - **After solving.** The player sees an explanation of the concept and a reference solution.
 - **Teams.** Up to four players (`TEAM_MAX_SIZE`) share one code. A team scores each challenge once, from the moment a member solves it while on the team.
-- **Links to a challenge.** `#challenges/7` opens challenge 7, so a teacher can send a class straight to it.
-- **Classes.** A teacher creates a class and shares its code. Students get a class leaderboard; the teacher also gets a grid of who solved or got stuck on each challenge, and who used hint 2. It works during a season and afterwards, for practice.
+- **Links to a challenge.** `#challenges/7` opens challenge 7, so you can share a link straight to it. Alt+↑ and Alt+↓ (⌥ on a Mac) move between challenges.
+- **Classes.** Anyone can create a class, for a course, a club or a group of friends, and share its code. Members get a class leaderboard; whoever created it also gets a grid of who solved or got stuck on each challenge, and who used hint 2. It works during a season and afterwards, for practice.
+- **SQL quick reference.** Beside the editor: examples from `WHERE` to window functions and `WITH RECURSIVE`, which go into the editor with a click.
+- **Share card.** Players can download or share an image with their alias, challenges solved, points and rank.
 - **Competition.** A badge for the first player to solve each challenge, solve rates per challenge, progress by level, and final standings with podium and season stats.
 - **After the season.** Each season stays online as practice: solutions, paid hints and explanations become public, and answers are graded but don't score.
 - No email or password: each player gets an access code when they sign up.
@@ -98,8 +100,9 @@ backend/
   tests/         test_core.py (standard library) and test_api.py (pytest)
   pack_secrets.py
 docs/            the site: index.html, styles.css, config.js, js/ (app, editor, diagram, sql runner, i18n),
-                 vendor/sql.js, the icons and og.png (the link preview)
+                 vendor/sql.js, fonts/, the icons and og.png (the link preview)
 e2e/             browser test against the real API
+tools/og/        the link-preview generator (python tools/og/make_og.py)
 ```
 
 ## Run locally
@@ -153,6 +156,10 @@ Rate limits are stored in the database, so they hold across restarts. Any host t
 
 Add the `SEASON_SECRETS` secret under **Settings → Secrets and variables → Actions**. Every push then runs the game rules on SQLite and on Postgres, the FastAPI tests, and a browser test of the real page against the real API.
 
+### 4. Keeping the API awake in December
+
+[`keep-warm.yml`](.github/workflows/keep-warm.yml) pings `/api/health` every 5 minutes from 07:00 to 23:00 Colombia time during the season (Dec 1 to Jan 1), so daytime players don't wait for the server to wake. It doesn't run around the clock because Render's 750 free hours a month are shared by every free service in the workspace, and using them up suspends all of them until the next month: this window takes about 500 hours and leaves the rest for the other services. To change the hours, edit its `cron` lines (they're in UTC); to stop it, disable the workflow in the **Actions** tab. The optional `API_URL` repository variable points it at another server. GitHub disables scheduled workflows in a public repo after 60 days without activity, so before December check that it's still enabled in the **Actions** tab.
+
 ## Moderation
 
 To suspend a player (they disappear from leaderboards and stats and can't play):
@@ -180,7 +187,7 @@ Routes marked 🔑 need `Authorization: Bearer <access code>`; (🔑) means opti
 | POST | `/api/seasons/{sid}/submit` 🔑 | Grades `{challenge_id, sql, lang}` |
 | POST | `/api/seasons/{sid}/hints` (🔑) | The paid hint for `{challenge_id, lang}` |
 | GET | `/api/seasons/{sid}/challenges/{id}/review` (🔑) | Explanation and reference solution, once solved or after the season |
-| GET | `/api/seasons/{sid}/classes/{id}` 🔑 | Class leaderboard; the teacher also gets the progress grid |
+| GET | `/api/seasons/{sid}/classes/{id}` 🔑 | Class leaderboard; its creator also gets the progress grid |
 | POST | `/api/players` | Registers `{alias, school}` and returns the access code |
 | POST | `/api/teams` 🔑 · `/api/teams/join` 🔑 · `/api/teams/leave` 🔑 | Create with `{name}`, join with `{code}`, leave |
 | POST | `/api/classes` 🔑 · `/api/classes/join` 🔑 · `/api/classes/{id}/leave` 🔑 | Create with `{name}`, join with `{code}`, leave |

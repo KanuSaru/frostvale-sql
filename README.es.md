@@ -23,11 +23,13 @@ Un reto de SQL navideño: 15 retos en el taller de Santa (duendes, juguetes, ped
 - **Puntaje.** Cada reto suma una vez. Los intentos fallidos no restan. Si hay empate, gana quien llegó primero a ese puntaje.
 - **Pistas.** La primera es gratis. La segunda es más específica y le quita el 25% a ese reto (se configura por temporada con `hint_penalty`).
 - **Verificación oculta.** Cada respuesta se ejecuta con los datos que ven los jugadores y con un segundo conjunto oculto con las mismas tablas. Solo cuenta si acierta en ambos, así que escribir el resultado a mano no pasa.
-- **Retroalimentación.** Las respuestas incorrectas dicen qué falla sin revelar la respuesta: filas que faltan, filas de más, repetidas, columnas en otro orden, filas distintas o el orden.
+- **Retroalimentación.** Las respuestas incorrectas dicen qué falla sin revelar la respuesta: filas que faltan, filas de más, repetidas, columnas en otro orden, filas distintas o el orden. La página además marca en el resultado del jugador las filas repetidas, la primera fila fuera de lugar o las columnas de más.
 - **Después de resolver.** El jugador ve una explicación del concepto y una solución de referencia.
 - **Equipos.** Hasta cuatro jugadores (`TEAM_MAX_SIZE`) comparten un código. El equipo suma cada reto una vez, desde que lo resuelve un integrante estando en el equipo.
-- **Enlaces a un reto.** `#challenges/7` abre el reto 7, así el profesor puede mandar a la clase directo a él.
-- **Clases.** El profesor crea una clase y comparte el código. Los estudiantes ven la clasificación de la clase; el profesor además ve una tabla de quién resolvió cada reto, quién se atascó y quién usó la pista 2. Sirve durante la temporada y después, como práctica.
+- **Enlaces a un reto.** `#challenges/7` abre el reto 7, así puedes compartir un enlace directo a él. Alt+↑ y Alt+↓ (⌥ en Mac) pasan de un reto a otro.
+- **Clases.** Cualquiera puede crear una clase, para un curso, un club o un grupo de amigos, y compartir el código. Los miembros ven la clasificación de la clase; quien la creó además ve una tabla de quién resolvió cada reto, quién se atascó y quién usó la pista 2. Sirve durante la temporada y después, como práctica.
+- **Guía rápida de SQL.** Junto al editor: ejemplos desde `WHERE` hasta funciones de ventana y `WITH RECURSIVE`, que pasan al editor con un clic.
+- **Tarjeta para compartir.** El jugador puede descargar o compartir una imagen con su alias, retos resueltos, puntos y puesto.
 - **Competencia.** Una insignia para quien resuelve primero cada reto, porcentaje de acierto por reto, progreso por nivel y clasificación final con podio y estadísticas.
 - **Al cerrar la temporada.** Cada temporada queda en línea como práctica: las soluciones, las pistas pagas y las explicaciones se vuelven públicas, y las respuestas se califican sin sumar puntos.
 - No hay correo ni contraseña: al registrarse, cada jugador recibe un código de acceso.
@@ -98,8 +100,9 @@ backend/
   tests/         test_core.py (biblioteca estándar) y test_api.py (pytest)
   pack_secrets.py
 docs/            el sitio: index.html, styles.css, config.js, js/ (app, editor, diagrama, motor SQL, i18n),
-                 vendor/sql.js, los íconos y og.png (la vista previa del enlace)
+                 vendor/sql.js, fonts/, los íconos y og.png (la vista previa del enlace)
 e2e/             prueba en navegador contra el API real
+tools/og/        el generador de la vista previa del enlace (python tools/og/make_og.py)
 ```
 
 ## Correr en local
@@ -153,6 +156,10 @@ Los límites de uso se guardan en la base de datos, así que se mantienen entre 
 
 Agrega el secreto `SEASON_SECRETS` en **Settings → Secrets and variables → Actions**. Cada push corre las reglas del juego en SQLite y en Postgres, las pruebas de FastAPI y una prueba en navegador de la página real contra el API real.
 
+### 4. Mantener el API despierto en diciembre
+
+[`keep-warm.yml`](.github/workflows/keep-warm.yml) consulta `/api/health` cada 5 minutos de 07:00 a 23:00 hora de Colombia durante la temporada (del 1 de diciembre al 1 de enero), para que quien juegue de día no espere a que el servidor despierte. No corre todo el día porque las 750 horas gratuitas al mes de Render se comparten entre todos los servicios gratuitos de la cuenta, y si se acaban, todos quedan suspendidos hasta el mes siguiente: esta franja gasta unas 500 horas y deja el resto para los demás servicios. Para cambiar el horario, edita sus líneas `cron` (están en UTC); para detenerlo, desactiva el workflow en la pestaña **Actions**. La variable de repositorio opcional `API_URL` lo apunta a otro servidor. GitHub desactiva los workflows programados de un repo público tras 60 días sin actividad, así que antes de diciembre comprueba en la pestaña **Actions** que siga activo.
+
 ## Moderación
 
 Para suspender a un jugador (desaparece de las clasificaciones y estadísticas y no puede jugar):
@@ -180,7 +187,7 @@ Las rutas marcadas con 🔑 requieren `Authorization: Bearer <código de acceso>
 | POST | `/api/seasons/{sid}/submit` 🔑 | Califica `{challenge_id, sql, lang}` |
 | POST | `/api/seasons/{sid}/hints` (🔑) | La pista paga de `{challenge_id, lang}` |
 | GET | `/api/seasons/{sid}/challenges/{id}/review` (🔑) | Explicación y solución de referencia, al resolver o al cerrar la temporada |
-| GET | `/api/seasons/{sid}/classes/{id}` 🔑 | Clasificación de la clase; el profesor también recibe la tabla de progreso |
+| GET | `/api/seasons/{sid}/classes/{id}` 🔑 | Clasificación de la clase; quien la creó también recibe la tabla de progreso |
 | POST | `/api/players` | Registra `{alias, school}` y devuelve el código de acceso |
 | POST | `/api/teams` 🔑 · `/api/teams/join` 🔑 · `/api/teams/leave` 🔑 | Crear con `{name}`, unirse con `{code}`, salir |
 | POST | `/api/classes` 🔑 · `/api/classes/join` 🔑 · `/api/classes/{id}/leave` 🔑 | Crear con `{name}`, unirse con `{code}`, salir |

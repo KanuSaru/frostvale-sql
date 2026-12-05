@@ -21,9 +21,9 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="alternate" hreflang="en" href="?lang=en">
 <link rel="alternate" hreflang="es" href="?lang=es">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="preload" href="fonts/atkinson-hyperlegible-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/im-fell-english-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -95,7 +95,17 @@
           <button type="button" class="ghost" id="hideTokenBtn"></button>
         </div>
       </div>
+      <div class="share-box" id="shareBox" hidden>
+        <img id="shareImg" alt="" width="1200" height="630">
+        <div class="row">
+          <button type="button" class="primary" id="shareNativeBtn" hidden data-i18n="shareNative">Share…</button>
+          <a class="button" id="shareDownload" download="frostvale-result.png" data-i18n="shareDownload">Download image</a>
+          <button type="button" id="shareCopyBtn" data-i18n="shareCopy">Copy text</button>
+          <button type="button" class="ghost" id="shareCloseBtn" data-i18n="close">Close</button>
+        </div>
+      </div>
       <div class="me-actions">
+        <button type="button" class="linkish" id="shareBtn" data-i18n="shareBtn">Share my result</button>
         <button type="button" class="linkish" id="showTokenBtn" data-i18n="showCode">Show my access code</button>
         <button type="button" class="linkish" id="logoutBtn" data-i18n="logout">Sign out on this device</button>
       </div>
@@ -115,6 +125,7 @@
       <div class="seg side-tabs" id="sideTabs" role="group" data-i18n-aria="sideLabel" aria-label="Sidebar">
         <button type="button" data-side="levels" aria-pressed="true" data-i18n="tabChallenges">Challenges</button>
         <button type="button" data-side="tables" aria-pressed="false" data-i18n="sideTables">Tables</button>
+        <button type="button" data-side="guide" aria-pressed="false" translate="no">SQL</button>
       </div>
       <div class="side-pane" id="sideLevels">
         <div class="progress"><span id="progText"></span><div class="bar"><i id="progBar"></i></div></div>
@@ -125,6 +136,10 @@
         <p class="tables-hint" data-i18n="tablesHint">Click a name to add it to your query.</p>
         <div class="tables-ref" id="tablesList" translate="no"></div>
       </div>
+      <div class="side-pane" id="sideGuide" hidden>
+        <p class="tables-hint" data-i18n="guideHint">Pick an example to put it in the editor, then change the names.</p>
+        <div class="guide" id="guideSide"></div>
+      </div>
     </aside>
     <div class="main">
 
@@ -133,6 +148,14 @@
       <div class="schema-body">
         <div class="diagram-scroll" id="schemaDiagram" translate="no"></div>
         <p class="schema-note" id="schemaNote"></p>
+      </div>
+    </details>
+
+    <details class="schema guide-mobile">
+      <summary data-i18n="guideTitle">SQL quick reference</summary>
+      <div class="schema-body">
+        <p class="tables-hint" data-i18n="guideHint">Pick an example to put it in the editor, then change the names.</p>
+        <div class="guide" id="guideMain"></div>
       </div>
     </details>
 
@@ -167,7 +190,7 @@
         </div>
       </div>
       <p class="try-note" id="tryNote"></p>
-      <p class="kbd" data-i18n="kbd">Ctrl/⌘ + Enter to try · Ctrl + Space for suggestions</p>
+      <p class="kbd" data-i18n="kbd">Ctrl/⌘ + Enter to try · Ctrl + Space for suggestions · Alt/⌥ + ↑ ↓ to change challenge</p>
 
       <div id="verdict" class="verdict info" role="status" aria-live="polite"><span class="mark">…</span><div><p></p></div></div>
       <div id="hint" class="reveal" hidden><span class="label" data-i18n="hint">Hint</span><p id="hintText"></p></div>

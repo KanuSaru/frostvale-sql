@@ -104,7 +104,10 @@ def compare(challenge: dict, got: QueryResult, exp: QueryResult, lang: str) -> V
     cg, ce = Counter(g), Counter(e)
     if cg == ce:
         if challenge["ordered"] and g != e:
-            return Verdict(False, "order")
+            # where the order first goes wrong in the player's own rows; only reached once the rows
+            # themselves are right, and the hidden data has its own check
+            first_off = next(i for i, (a, b) in enumerate(zip(g, e)) if a != b)
+            return Verdict(False, "order", {"first_off": first_off})
         return Verdict(True, "correct")
 
     counts = {"got": len(g), "expected": len(e)}

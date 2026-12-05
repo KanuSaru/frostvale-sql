@@ -267,6 +267,9 @@ class Game:
             "new_solve": new_solve,
             "points": points if new_solve else 0,
             "first_blood": first_blood,
+            # counts and positions about the player's own result, for the page to point at
+            # (the same facts the message states; never anything from the hidden data)
+            "details": {k: v for k, v in verdict.params.items() if isinstance(v, int)},
             "columns": grade.result.columns,
             "rows": grade.result.rows[:PREVIEW_ROWS],
             "total_rows": len(grade.result.rows),

@@ -1,0 +1,55 @@
+name: keep-warm
+
+# Render's free plan spins the API down after 15 minutes without traffic, and the next visit waits
+# about a minute while it wakes. During the season this pings /api/health every 5 minutes from
+# 07:00 to 23:00 Colombia time (UTC-5), so players during the day find it awake.
+# Not 24/7: free instance hours (750 a month) are shared by every free service in the Render
+# workspace, and running out suspends all of them until the next month. This window uses about
+# 16 h × 31 days ≈ 500 h, leaving about 250 h for the other services.
+# Season: Colombia date in December (Dec 1 00:00 to Jan 1 00:00, as in backend/seasons/*/season.json).
+# To change the hours, edit the cron lines; to stop it, disable the workflow in the Actions tab.
+# GitHub disables scheduled workflows in a public repo after 60 days without activity: re-enable it there.
+# Optional: set the API_URL repository variable (Settings → Secrets and variables → Actions → Variables).
+
+on:
+  schedule:
+    # Cron is in UTC. Colombia 07:00–18:59 = 12:00–23:59 UTC; 19:00–22:59 = 00:00–03:59 UTC the next day.
+    # Minutes 2, 12, …, 52 stay off the top of the hour, when GitHub's scheduler is busiest.
+    - cron: "2-59/5 0-3,12-23 * 12 *"   # December (the 00–03 UTC runs on Dec 1 are Nov 30 in Colombia: the guard skips them)
+    - cron: "2-59/5 0-3 1 1 *"          # Jan 1 00–03 UTC = Dec 31 evening in Colombia
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keep-warm
+  cancel-in-progress: false
+
+env:
+  API_URL: ${{ vars.API_URL || 'https://frostvale-sql.onrender.com' }}
+
+jobs:
+  ping:
+    name: Ping the API
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Only during the season (Colombia time)
+        id: season
+        run: |
+          month=$(TZ=America/Bogota date +%m)
+          if [ "$month" = "12" ]; then
+            echo "in_season=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Out of season ($(TZ=America/Bogota date '+%F %R') in Colombia): skipping."
+            echo "in_season=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Ping /api/health
+        if: steps.season.outputs.in_season == 'true' || github.event_name == 'workflow_dispatch'
+        # A cold start takes about a minute, so the first try gets 90 seconds.
+        run: |
+          curl -fsS --connect-timeout 15 --max-time 90 \
+            --retry 3 --retry-delay 10 --retry-all-errors \
+            "${API_URL%/}/api/health"
+          echo

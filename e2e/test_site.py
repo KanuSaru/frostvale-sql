@@ -135,7 +135,9 @@ def run(shots: Path | None):
         # paid hint
         page.click(".chip[data-i='9']")
         expect(page.locator("#hint2Btn")).to_have_text("Hint 2 · −75 pts")
+        page.click("#hintsBtn")  # the hints live in a menu
         page.click("#hint2Btn")
+        expect(page.locator("#hintsMenu")).to_be_hidden()
         page.click("#hint2Yes")
         expect(page.locator("#hint2Text")).to_have_text(html.unescape(re.sub(r"<[^>]+>", "", SEASON.hints["en"][10])))
         expect(page.locator("#caseWorth")).to_contain_text("225")

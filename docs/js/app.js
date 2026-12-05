@@ -6,6 +6,7 @@ const API = ((LOCAL && "http://127.0.0.1:8000") || (window.FROSTVALE_CONFIG && w
 const KEYS = {
   token: "frostvale-token", drafts: "frostvale-drafts", current: "frostvale-current",
   lang: "frostvale-lang", season: "frostvale-season", kind: "frostvale-board",
+  visited: "frostvale-visited",
 };
 const LANGS = ["en", "es"];
 const LOCALES = { en: "en-US", es: "es-CO" };
@@ -161,7 +162,13 @@ async function loadSeason(id) {
 }
 
 // ---------- player ----------
+// The full title and intro are for a first visit; after that the header is one slim row.
+const returning = store.get(KEYS.visited, false);
+store.set(KEYS.visited, true);
+function setCompact() { document.body.classList.toggle("compact", returning || !!token); }
+
 function renderPlayer() {
+  setCompact();
   $("joinView").hidden = !!me;
   $("meView").hidden = !me;
   if (!me) return;
@@ -284,12 +291,19 @@ function renderLevels() {
   $("levels").innerHTML = levels.map(lv => {
     const items = challenges.map((c, i) => [c, i]).filter(([c]) => c.level === lv.id);
     if (!items.length) return "";
-    return `<div class="level"><h3>${esc(L(lv.name))} <span>· ${lv.points} ${t("pts")}</span></h3><div class="chips">${items.map(([c, i]) => {
+    const n = items.filter(([c]) => solved.has(c.id)).length;
+    return `<div class="level"><h3>${esc(L(lv.name))} <span>· ${lv.points} ${t("pts")}</span><span class="lv-count">${t("levelCount", { n, total: items.length })}</span></h3><div class="chips">${items.map(([c, i]) => {
       const done = solved.has(c.id);
-      const label = season.locked ? t("lockedChallenge", { n: i + 1 }) : t("challengeAria", { n: i + 1, title: L(c.title) }) + (done ? t("solvedAria") : "");
-      return `<button type="button" class="chip${done ? " done" : ""}${i === current ? " active" : ""}" data-i="${i}" aria-label="${esc(label)}">${i + 1}</button>`;
+      // "started" is local: a draft saved on this device for this challenge
+      const hinted = !done && hintsUsed.has(c.id);
+      const started = !done && !hinted && !season.locked && !!(drafts[draftKey(c)] || "").trim();
+      const state = done ? " done" : hinted ? " hinted" : started ? " started" : "";
+      const label = season.locked ? t("lockedChallenge", { n: i + 1 })
+        : t("challengeAria", { n: i + 1, title: L(c.title) }) + (done ? t("solvedAria") : hinted ? t("hintedAria") : started ? t("startedAria") : "");
+      return `<button type="button" class="chip${state}${i === current ? " active" : ""}" data-i="${i}" aria-label="${esc(label)}"${i === current ? ' aria-current="true"' : ""}>${i + 1}</button>`;
     }).join("")}</div></div>`;
   }).join("");
+  $("pickerKey").hidden = !!season.locked;
   const n = challenges.filter(c => solved.has(c.id)).length;
   $("progText").textContent = t("progress", { n, total: challenges.length });
   $("progBar").style.width = (challenges.length ? n / challenges.length * 100 : 0) + "%";
@@ -298,7 +312,7 @@ function renderLevels() {
 function setVerdict(kind, html, sticky = true) {
   verdictSticky = sticky;
   const v = $("verdict");
-  v.className = "verdict " + kind;
+  v.className = "verdict " + kind + (!sticky && kind === "info" ? " quiet" : "");
   v.querySelector(".mark").textContent = kind === "ok" ? "✓" : kind === "bad" ? "✗" : "…";
   v.querySelector("div").innerHTML = `<p>${html}</p>`;
 }
@@ -400,10 +414,15 @@ async function tryLocal() {
   }
 }
 
-function tryUnavailable() {
+function setTryNote(key) {
   // data-i18n keeps the note translated if the language changes later
-  $("tryNote").dataset.i18n = "tryUnavailable";
-  $("tryNote").textContent = t("tryUnavailable");
+  const note = $("tryNote");
+  if (key) { note.dataset.i18n = key; note.textContent = t(key); }
+  else { delete note.dataset.i18n; note.textContent = ""; }
+}
+
+function tryUnavailable() {
+  setTryNote("tryUnavailable");
   $("tryBtn").disabled = true;
 }
 
@@ -441,8 +460,18 @@ async function submit() {
 }
 
 // Hints: the first is free; during the season the second lowers this challenge's points.
-$("hintBtn").onclick = () => { $("hint").hidden = !$("hint").hidden; };
+function hintsMenu(open) {
+  $("hintsMenu").hidden = !open;
+  $("hintsBtn").setAttribute("aria-expanded", String(open));
+}
+$("hintsBtn").onclick = () => hintsMenu($("hintsMenu").hidden);
+document.addEventListener("click", e => { if (!e.target.closest(".hints")) hintsMenu(false); });
+document.querySelector(".hints").addEventListener("keydown", e => {
+  if (e.key === "Escape" && !$("hintsMenu").hidden) { hintsMenu(false); $("hintsBtn").focus(); }
+});
+$("hintBtn").onclick = () => { hintsMenu(false); $("hint").hidden = !$("hint").hidden; };
 $("hint2Btn").onclick = async () => {
+  hintsMenu(false);
   const c = cur();
   if (!$("hint2").hidden) { $("hint2").hidden = true; return; }
   if (c.hint2) return showHint2(L(c.hint2), "");
@@ -716,11 +745,17 @@ function fatal(html) {
 
 async function boot() {
   editor = window.SVEditor.create($("sql"), {
-    onChange: v => { if (challenges.length) { drafts[draftKey(cur())] = v; store.set(KEYS.drafts, drafts); } },
+    onChange: v => {
+      if (!challenges.length) return;
+      const k = draftKey(cur()), was = !!(drafts[k] || "").trim();
+      drafts[k] = v; store.set(KEYS.drafts, drafts);
+      if (was !== !!v.trim()) renderLevels(); // the chip's "started" mark
+    },
     onRun: tryLocal,
     labels: () => ({ table: t("acTable"), column: t("acColumn"), keyword: t("acKeyword"), function: t("acFunction") }),
   });
   applyStatic();
+  setCompact();
   showTab(location.hash.slice(1) || "challenges");
   if (!API) { fatal(t("noApi")); return; }
   const waking = setTimeout(() => { $("countdown").textContent = t("waking"); }, 4000);
@@ -745,8 +780,9 @@ async function boot() {
   }, 30000);
 
   try {
+    setTryNote("tryLoading");
     runner = window.SVSqlRunner.create();
-    runner.ready.then(() => { $("tryBtn").disabled = false; }, tryUnavailable);
+    runner.ready.then(() => { setTryNote(null); $("tryBtn").disabled = false; }, tryUnavailable);
   } catch (e) {
     tryUnavailable();
   }

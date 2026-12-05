@@ -8,10 +8,8 @@
 
 A Christmas SQL challenge: 15 challenges set in Santa's workshop (elves, toys, gift orders, reindeer and sleigh routes), from a basic `SELECT` to `WITH RECURSIVE`, with a live leaderboard, teams and classes. It runs every year from **December 1 at 00:00 to January 1 at 00:00, Colombia time (UTC−5)**. It works fully in English and Spanish, database included.
 
-- Static frontend in `docs/` (GitHub Pages): a SQL editor with highlighting and autocomplete, a diagram of the database, and [sql.js](https://sql.js.org) in a background worker to try queries in the browser (a query that runs past 3 seconds is stopped instead of freezing the page).
+- Static frontend in `docs/` (GitHub Pages): a SQL editor with highlighting and autocomplete, a diagram of the database, and [sql.js](https://sql.js.org) (a copy served from `docs/vendor/`, with jsDelivr as fallback) in a background worker to try queries in the browser (a query that runs past 3 seconds is stopped instead of freezing the page).
 - FastAPI backend in `backend/` (Render, with Postgres on Neon): grades every submission on the server and stores players, teams, classes and scores in SQLite or Postgres.
-
-Inspired by the *SELECT \* FROM Terror* competition run by the CIS-IEEE chapters at Uninorte and Unisimón. This is an independent project.
 
 ## How it works
 

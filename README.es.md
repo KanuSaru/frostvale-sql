@@ -8,10 +8,8 @@
 
 Un reto de SQL navideño: 15 retos en el taller de Santa (duendes, juguetes, pedidos, renos y rutas del trineo), de un `SELECT` básico a `WITH RECURSIVE`, con clasificación en vivo, equipos y clases. Se juega cada año del **1 de diciembre a las 00:00 al 1 de enero a las 00:00, hora de Colombia (UTC−5)**. Funciona completo en inglés y en español, base de datos incluida.
 
-- Frontend estático en `docs/` (GitHub Pages): un editor SQL con resaltado y autocompletado, un diagrama de la base de datos y [sql.js](https://sql.js.org) en un worker en segundo plano para probar consultas en el navegador (una consulta que pasa de 3 segundos se detiene en vez de congelar la página).
+- Frontend estático en `docs/` (GitHub Pages): un editor SQL con resaltado y autocompletado, un diagrama de la base de datos y [sql.js](https://sql.js.org) (una copia servida desde `docs/vendor/`, con jsDelivr como respaldo) en un worker en segundo plano para probar consultas en el navegador (una consulta que pasa de 3 segundos se detiene en vez de congelar la página).
 - Backend FastAPI en `backend/` (Render, con Postgres en Neon): califica cada envío en el servidor y guarda jugadores, equipos, clases y puntajes en SQLite o Postgres.
-
-Inspirado en la competencia *SELECT \* FROM Terror* de los capítulos CIS-IEEE Uninorte y Unisimón. Es un proyecto independiente.
 
 ## Cómo funciona
 

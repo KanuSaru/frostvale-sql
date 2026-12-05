@@ -8,6 +8,9 @@
 <meta property="og:title" content="Frostvale SQL">
 <meta property="og:description" content="15 Christmas SQL challenges with elves, toys and sleigh routes. Teams, classes and a live leaderboard, every December.">
 <meta name="theme-color" content="#1e241c">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="alternate" hreflang="en" href="?lang=en">
 <link rel="alternate" hreflang="es" href="?lang=es">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -29,9 +32,11 @@
         <button type="button" data-lang="es" aria-pressed="false" lang="es">ES</button>
       </div>
     </div>
-    <h1>Frostvale</h1>
+    <div class="title-row">
+      <h1>Frostvale</h1>
+      <div class="season"><span class="pill" id="seasonPill" hidden></span><span id="countdown" data-i18n="connecting">Connecting to the server…</span></div>
+    </div>
     <p class="lede" data-i18n-html="lede">Fifteen challenges from Santa's workshop, with elves, toys, gift orders and sleigh routes, from a basic <code>SELECT</code> to <code>WITH RECURSIVE</code>. Try your queries in the browser and submit them to climb the leaderboard.</p>
-    <div class="season"><span class="pill" id="seasonPill" hidden></span><span id="countdown" data-i18n="connecting">Connecting to the server…</span></div>
   </header>
 
   <div id="fatal" class="fatal" hidden></div>
@@ -40,9 +45,8 @@
     <div id="joinView">
       <form id="joinForm" autocomplete="off" novalidate>
         <div class="stack">
-          <h2 data-i18n="joinTitle">Join the season</h2>
-          <p data-i18n="joinIntro">Pick an alias for the leaderboard. No email or password: you get an access code instead.</p>
-          <div class="form-row">
+          <div class="form-row join-row">
+            <h2 data-i18n="joinTitle">Join the season</h2>
             <label class="sr" for="aliasInput" data-i18n="aliasLabel">Alias</label>
             <input type="text" id="aliasInput" data-i18n-placeholder="aliasPh" placeholder="Alias (3 to 24 characters)" maxlength="24" required>
             <label class="sr" for="schoolInput" data-i18n="schoolLabel">University or school</label>
@@ -50,7 +54,7 @@
             <button class="primary" type="submit" id="joinBtn" data-i18n="joinBtn">Join</button>
           </div>
           <div class="form-msg" id="joinMsg" role="alert"></div>
-          <div><button type="button" class="linkish" id="haveCodeBtn" data-i18n="haveCode">I already have an access code</button></div>
+          <p class="join-foot"><span data-i18n="joinIntro">Pick an alias for the leaderboard. No email or password: you get an access code instead.</span> <button type="button" class="linkish" id="haveCodeBtn" data-i18n="haveCode">I already have an access code</button></p>
         </div>
       </form>
       <form id="codeForm" autocomplete="off" hidden>
@@ -94,8 +98,12 @@
 
   <!-- Challenges -->
   <section class="panel" id="challenges" role="tabpanel" aria-labelledby="tab-challenges">
-    <div class="progress"><span id="progText"></span><div class="bar"><i id="progBar"></i></div></div>
-    <nav class="levels" id="levels" data-i18n-aria="challengeList" aria-label="Challenge list"></nav>
+    <aside class="picker">
+      <div class="progress"><span id="progText"></span><div class="bar"><i id="progBar"></i></div></div>
+      <nav class="levels" id="levels" data-i18n-aria="challengeList" aria-label="Challenge list"></nav>
+      <p class="picker-key" id="pickerKey" data-i18n-html="pickerKey" hidden></p>
+    </aside>
+    <div class="main">
 
     <details class="schema">
       <summary data-i18n="schemaTitle">Database schema</summary>
@@ -124,14 +132,19 @@
         </div>
         <div class="toolbar">
           <button class="primary" id="submitBtn" type="button" data-i18n="submit">Submit answer</button>
-          <button id="tryBtn" type="button" disabled data-i18n="try">Try</button>
-          <button id="hintBtn" type="button" data-i18n="hint">Hint</button>
-          <button id="hint2Btn" type="button" data-i18n="hint2">Hint 2</button>
+          <button class="secondary" id="tryBtn" type="button" disabled data-i18n="try">Try</button>
+          <div class="hints">
+            <button class="ghost" id="hintsBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="hintsMenu"><span data-i18n="hints">Hints</span> <span aria-hidden="true">▾</span></button>
+            <div class="hints-menu" id="hintsMenu" hidden>
+              <button id="hintBtn" type="button" data-i18n="hintFree">Hint 1 · free</button>
+              <button id="hint2Btn" type="button" data-i18n="hint2">Hint 2</button>
+            </div>
+          </div>
           <button class="ghost" id="reviewBtn" type="button" hidden data-i18n="reviewBtn">Explanation and solution</button>
-          <span class="kbd" data-i18n="kbd">Ctrl/⌘ + Enter to try · Ctrl + Space for suggestions</span>
         </div>
       </div>
       <p class="try-note" id="tryNote"></p>
+      <p class="kbd" data-i18n="kbd">Ctrl/⌘ + Enter to try · Ctrl + Space for suggestions</p>
 
       <div id="verdict" class="verdict info"><span class="mark">…</span><div><p></p></div></div>
       <div id="hint" class="reveal" hidden><span class="label" data-i18n="hint">Hint</span><p id="hintText"></p></div>
@@ -153,6 +166,7 @@
         <div class="table-scroll"><table id="resultsTable"></table></div>
       </div>
     </article>
+    </div>
   </section>
 
   <!-- Leaderboard -->
@@ -245,7 +259,6 @@
 
   <footer>
     <span><span data-i18n="madeBy">Made by</span> <a href="https://github.com/KanuSaru" rel="noopener">KanuSaru</a> · <a href="https://github.com/KanuSaru/frostvale-sql" rel="noopener" data-i18n="source">Source on GitHub</a></span>
-    <span data-i18n="inspired">Inspired by the SELECT * FROM Terror competition by the CIS-IEEE chapters at Uninorte and Unisimón. Independent project.</span>
   </footer>
 </div>
 

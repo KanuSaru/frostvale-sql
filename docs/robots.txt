@@ -1,0 +1,5 @@
+# Everything here is public, for search engines and AI assistants alike.
+User-agent: *
+Allow: /
+
+Sitemap: https://frostvale.erickdonado.com/sitemap.xml

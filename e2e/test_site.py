@@ -192,6 +192,7 @@ def run(shots: Path | None):
         assert not errors, errors
         browser.close()
     run_wide(shots)
+    run_head_and_motion()
     print("e2e ok")
 
 
@@ -348,6 +349,76 @@ def run_wide(shots: Path | None):
         expect(page.locator("#shareBtn")).to_be_focused()
         if shots:
             page.screenshot(path=str(shots / "e2e-wide.png"), full_page=True)
+
+        assert not errors, errors
+        browser.close()
+
+
+
+def run_head_and_motion():
+    """What search engines read (title, canonical, description per language) and the snow and lights toggle."""
+    canonical = "link[rel=canonical]"
+    with sync_playwright() as p:
+        browser = getattr(p, BROWSER).launch()
+        errors = []
+
+        # the page a visit lands on keeps the site's title; moving to another challenge names it
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(SITE)
+        expect(page.locator("#caseTitle")).to_have_text(title(1))
+        expect(page).to_have_title("Frostvale SQL: 15 free Christmas SQL challenges")
+        expect(page.locator(canonical)).to_have_attribute("href", "https://frostvale.erickdonado.com/")
+        page.click(".chip[data-i='1']")
+        expect(page).to_have_title(f"{title(2)} – Frostvale SQL")
+
+        # Spanish has its own canonical URL, title and description; the remembered challenge is a landing too
+        page.goto(SITE + "?lang=es")
+        expect(page.locator("#caseTitle")).to_have_text(title(2, "es"))
+        expect(page).to_have_title("Frostvale SQL: 15 retos de SQL navideños y gratis")
+        expect(page.locator(canonical)).to_have_attribute("href", "https://frostvale.erickdonado.com/?lang=es")
+        assert page.locator("meta[name=description]").get_attribute("content").startswith("Un reto de SQL")
+        page.close()
+
+        # switching tab while the server is still waking up is a move too
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        held = []
+        page.route("**/api/seasons", lambda route: held.append(route))
+        page.goto(SITE)
+        page.click("#tab-leaderboard")
+        expect(page).to_have_title("Leaderboard – Frostvale SQL")
+        for route in held:
+            route.continue_()
+        page.close()
+
+        # pausing stops the snow and the lights, says how to resume, and is remembered
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(SITE)
+        button, root = page.locator("#motionBtn"), page.locator("html")
+        expect(button).to_have_attribute("aria-label", "Pause snow and lights")
+        button.click()
+        expect(root).to_have_class("still")
+        expect(button).to_have_attribute("aria-label", "Play snow and lights")
+        assert page.evaluate("getComputedStyle(document.querySelector('header'), '::after').animationPlayState") == "paused"
+        page.reload()
+        expect(root).to_have_class("still")
+        page.click("button[data-lang=es]")
+        expect(button).to_have_attribute("aria-label", "Reanudar la nieve y las luces")
+        button.click()
+        expect(root).not_to_have_class("still")
+        page.close()
+
+        # with reduced motion nothing moves, so there's nothing to pause
+        context = browser.new_context(viewport={"width": 1280, "height": 900}, reduced_motion="reduce")
+        page = context.new_page()
+        page.goto(SITE)
+        expect(page.locator("#caseTitle")).to_have_text(title(1))
+        expect(page.locator("#motionBtn")).to_be_hidden()
+        for layer in ("::before", "::after"):
+            name = page.evaluate(f"getComputedStyle(document.querySelector('header'), '{layer}').animationName")
+            assert name == "none", f"header{layer} still animates with reduced motion: {name}"
+        assert page.evaluate("getComputedStyle(document.querySelector('.lights b')).animationName") == "none"
 
         assert not errors, errors
         browser.close()

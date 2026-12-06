@@ -1,0 +1,47 @@
+# Frostvale SQL
+
+> A free Christmas SQL challenge in English and Spanish: 15 challenges set in Santa's workshop, from a basic SELECT to WITH RECURSIVE. It runs every year from December 1 to January 1, Colombia time (UTC−5), with a live leaderboard, teams and classes.
+
+Frostvale SQL is a web game for practising SQL. Players write queries against a small database about Santa's workshop: elves, workshops, toys, gift orders, reindeer and sleigh routes. In Spanish the database itself is translated too, table and column names included.
+
+- Queries use SQLite. The Try button runs a query in the browser and never counts as an attempt; Submit checks it on the server.
+- Every answer is checked against the data players see and against a hidden dataset with the same tables, so typing the expected result in by hand doesn't score.
+- Joining takes only an alias (a school is optional), and the player gets an access code: no email, no password, nothing to install.
+- Players can play in teams of up to four, ranked on a teams leaderboard, or join a class, which has a leaderboard of its own.
+- After a season ends it stays open as practice: solutions and explanations are published and answers no longer score.
+- The site is free, open source (MIT license) and installable as an app; Try also works offline.
+
+## Christmas 2026 season
+
+- Dates: December 1, 2026 to January 1, 2027, at 00:00 Colombia time (UTC−5)
+- Levels: Basic (100 points, 3 challenges), Intermediate (200 points, 6 challenges), Advanced (300 points, 4 challenges), Expert (500 points, 2 challenges). Maximum: 3,700 points.
+- Each challenge scores once and failed attempts cost nothing. The first hint is free; the second takes 25% off that challenge. Ties go to whoever reached the score first.
+
+Topics by level:
+
+- Basic: WHERE, ORDER BY, NULL, GROUP BY, COUNT
+- Intermediate: JOIN, LEFT JOIN, HAVING, Subquery, AVG, CASE, GROUP BY, NOT EXISTS
+- Advanced: Window functions, ROW_NUMBER, LAG, Dates, Self-join, CTE, Filters
+- Expert: WITH RECURSIVE, Trees, Graphs
+
+## Links
+
+- [Play in English](https://frostvale.erickdonado.com/): the challenges, leaderboard, teams and classes
+- [Jugar en español](https://frostvale.erickdonado.com/?lang=es): the same site in Spanish
+- [Source code and documentation](https://github.com/KanuSaru/frostvale-sql): how it works, how to run it, MIT license
+- [Documentación en español](https://github.com/KanuSaru/frostvale-sql/blob/main/README.es.md)
+
+## En español
+
+> Un reto de SQL navideño y gratuito, en español e inglés: 15 retos en el taller de Santa, desde un SELECT básico hasta WITH RECURSIVE. Se juega cada año del 1 de diciembre al 1 de enero, hora de Colombia (UTC−5), con clasificación en vivo, equipos y clases.
+
+- Temporada Navidad 2026: del 1 de diciembre de 2026 al 1 de enero de 2027, a las 00:00 hora de Colombia (UTC−5).
+- Niveles: Básico (100 puntos, 3 retos), Intermedio (200 puntos, 6 retos), Avanzado (300 puntos, 4 retos), Experto (500 puntos, 2 retos). Máximo: 3.700 puntos.
+- Las consultas usan SQLite. Cada respuesta se verifica también con datos ocultos. Para unirse basta un alias: sin correo ni contraseña.
+
+Temas por nivel:
+
+- Básico: WHERE, ORDER BY, NULL, GROUP BY, COUNT
+- Intermedio: JOIN, LEFT JOIN, HAVING, Subconsulta, AVG, CASE, GROUP BY, NOT EXISTS
+- Avanzado: Funciones de ventana, ROW_NUMBER, LAG, Fechas, Self-join, CTE, Filtros
+- Experto: WITH RECURSIVE, Árboles, Grafos

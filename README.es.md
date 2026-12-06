@@ -81,7 +81,7 @@ Su **clave de respuestas** es privada y nunca va al repositorio: `backend/privat
 
 `checks` es opcional: consultas extra que califican las pruebas, como otras soluciones correctas o respuestas incorrectas con la retroalimentación que deberían recibir (`order`, `missing_rows`, `hidden_mismatch`…). Van aquí y no en las pruebas, para que ninguna respuesta quede en el repositorio.
 
-Para una temporada nueva, agrega una carpeta con retos nuevos y su clave de respuestas, y corre las pruebas. Verifican que todo esté traducido, que los dos idiomas tengan las mismas filas, que cada respuesta de referencia devuelva filas y cambie entre los datos visibles y los ocultos, y que ningún orden esperado dependa de empates. Luego actualiza `SEASON_SECRETS`. El sitio abre la temporada activa, o la próxima, o la más reciente; cuando hay más de una aparece un selector.
+Para una temporada nueva, agrega una carpeta con retos nuevos y su clave de respuestas, y corre las pruebas. Verifican que todo esté traducido, que los dos idiomas tengan las mismas filas, que cada respuesta de referencia devuelva filas y cambie entre los datos visibles y los ocultos, y que ningún orden esperado dependa de empates. Luego corre `python tools/seo/make_seo.py`, que reescribe las fechas y los temas de la temporada en `docs/llms.txt` y en los datos estructurados de la página (`test_seo.py` falla hasta que lo hagas), y actualiza `SEASON_SECRETS`. El sitio abre la temporada activa, o la próxima, o la más reciente; cuando hay más de una aparece un selector.
 
 En los datos ocultos, conserva los nombres, lugares e ids que menciona un enunciado (aquí el Gran Duende Bartolomé, Pícara, el Polo Norte y el Lago Helado), para que una consulta que los busque siga siendo correcta.
 
@@ -100,13 +100,15 @@ backend/
     config.py    variables de entorno
   seasons/       una carpeta por temporada (pública)
   private/       claves de respuestas (ignoradas por git)
-  tests/         test_core.py (biblioteca estándar) y test_api.py (pytest)
+  tests/         test_core.py (biblioteca estándar), test_api.py y test_seo.py (pytest)
   pack_secrets.py
 docs/            el sitio: index.html, styles.css, config.js, js/ (app, editor, diagrama, motor SQL, i18n),
                  vendor/sql.js, fonts/, los íconos y og.png (la vista previa del enlace)
                  manifest.webmanifest y sw.js (instalable, Probar funciona sin conexión)
+                 robots.txt, sitemap.xml y llms.txt (para buscadores y asistentes de IA)
 e2e/             prueba en navegador contra el API real
 tools/og/        el generador de la vista previa del enlace (python tools/og/make_og.py)
+tools/seo/       llms.txt y los datos estructurados, a partir de la temporada (python tools/seo/make_seo.py)
 tools/icons/     los íconos de la app (python tools/icons/make_icons.py)
 ```
 
@@ -159,7 +161,7 @@ Los límites de uso se guardan en la base de datos, así que se mantienen entre 
 
 ### 3. Integración continua
 
-Agrega el secreto `SEASON_SECRETS` en **Settings → Secrets and variables → Actions**. Cada push corre las reglas del juego en SQLite y en Postgres, las pruebas de FastAPI y una prueba en navegador de la página real contra el API real, más una revisión de accesibilidad con axe-core de sus estados principales (`e2e/test_a11y.py`, WCAG 2.1 AA, falla ante problemas graves o críticos). Un job de Lighthouse, que no necesita el secreto, exige a la página los puntajes de `lighthouserc.json`: rendimiento y buenas prácticas 90+, accesibilidad 95+.
+Agrega el secreto `SEASON_SECRETS` en **Settings → Secrets and variables → Actions**. Cada push corre las reglas del juego en SQLite y en Postgres, las pruebas de FastAPI y una prueba en navegador de la página real contra el API real, más una revisión de accesibilidad con axe-core de sus estados principales (`e2e/test_a11y.py`, WCAG 2.1 AA, falla ante problemas graves o críticos). Un job de Lighthouse, que no necesita el secreto, exige a la página los puntajes de `lighthouserc.json`: rendimiento y buenas prácticas 90+, accesibilidad y SEO 95+.
 
 ### 4. Mantener el API despierto en diciembre
 

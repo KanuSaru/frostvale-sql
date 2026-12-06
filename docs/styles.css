@@ -60,10 +60,30 @@ header::before {
     radial-gradient(circle at 52% 41%, rgba(216, 183, 108, .4) 0 2px, transparent 2.8px),
     radial-gradient(circle at 9% 88%, rgba(216, 183, 108, .3) 0 1.6px, transparent 2.3px);
   background-size: 157px 157px, 157px 157px, 103px 103px, 103px 103px, 229px 229px, 229px 229px;
-  animation: snowfall 40s linear .125 forwards; /* drifts for 5 s on arrival, then holds */
+  animation: snowfall 40s linear infinite; /* end offsets are whole tiles, so the loop is seamless */
 }
 @keyframes snowfall { to { background-position: 157px 314px, 157px 314px, -103px 206px, -103px 206px, 0 229px, 0 229px; } }
-@media (prefers-reduced-motion: reduce) { header::before { animation: none; } }
+/* Fade both snow layers out at the bottom, so a flake leaving the area fades instead of being sliced into a dash. */
+header::before, header::after { -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+/* A few six-armed flakes, bigger and slower than the dots. Offsets are whole tiles, so it loops seamlessly. */
+header::after {
+  content: ""; position: absolute; inset: -28px -16px auto; height: 130px; z-index: -1; pointer-events: none;
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='530' height='260'><g transform='translate(40 70) scale(1)' opacity='0.55'><g stroke='%23eee7d4' stroke-width='1.1' stroke-linecap='round' fill='none'><g id='a'><path d='M0-7V7M-2-6.3L0-4.5L2-6.3M-2 6.3L0 4.5L2 6.3'/></g><use href='%23a' transform='rotate(60)'/><use href='%23a' transform='rotate(120)'/></g></g><g transform='translate(215 190) scale(0.8)' opacity='0.4'><g stroke='%23eee7d4' stroke-width='1.1' stroke-linecap='round' fill='none'><g id='a'><path d='M0-7V7M-2-6.3L0-4.5L2-6.3M-2 6.3L0 4.5L2 6.3'/></g><use href='%23a' transform='rotate(60)'/><use href='%23a' transform='rotate(120)'/></g></g><g transform='translate(330 20) scale(0.7)' opacity='0.45'><g stroke='%23eee7d4' stroke-width='1.1' stroke-linecap='round' fill='none'><g id='a'><path d='M0-7V7M-2-6.3L0-4.5L2-6.3M-2 6.3L0 4.5L2 6.3'/></g><use href='%23a' transform='rotate(60)'/><use href='%23a' transform='rotate(120)'/></g></g><g transform='translate(470 130) scale(0.9)' opacity='0.5'><g stroke='%23eee7d4' stroke-width='1.1' stroke-linecap='round' fill='none'><g id='a'><path d='M0-7V7M-2-6.3L0-4.5L2-6.3M-2 6.3L0 4.5L2 6.3'/></g><use href='%23a' transform='rotate(60)'/><use href='%23a' transform='rotate(120)'/></g></g></svg>"), url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='370' height='190'><g transform='translate(120 40) scale(0.7)' opacity='0.45'><g stroke='%23eee7d4' stroke-width='1.1' stroke-linecap='round' fill='none'><g id='a'><path d='M0-7V7M-2-6.3L0-4.5L2-6.3M-2 6.3L0 4.5L2 6.3'/></g><use href='%23a' transform='rotate(60)'/><use href='%23a' transform='rotate(120)'/></g></g><g transform='translate(290 150) scale(0.6)' opacity='0.35'><g stroke='%23eee7d4' stroke-width='1.1' stroke-linecap='round' fill='none'><g id='a'><path d='M0-7V7M-2-6.3L0-4.5L2-6.3M-2 6.3L0 4.5L2 6.3'/></g><use href='%23a' transform='rotate(60)'/><use href='%23a' transform='rotate(120)'/></g></g></svg>");
+  background-size: 530px 260px, 370px 190px;
+  animation: flakefall 80s linear infinite;
+}
+@keyframes flakefall { to { background-position: 0 520px, 0 380px; } }
+body.compact header::after { height: 90px; }
+/* After both layers, so it wins over their animation. */
+@media (prefers-reduced-motion: reduce) { header::before, header::after { animation: none; } }
+/* Tree and presents to the right of the title. Below 1100px it is as tall as the title (same clamp as h1),
+   so it never reaches the intro; on wide screens it sits bigger beside the intro. Below 360px the title fills the row. */
+.scene { display: none; position: absolute; right: 0; top: 38px; height: calc(.9 * clamp(56px, 13vw, 96px) + 12px); width: auto; pointer-events: none; }
+body.compact .scene { top: 36px; height: 54px; }
+@media (min-width: 360px) { .scene { display: block; } body.compact .title-row { padding-right: 88px; } } /* the compact tree is 76px wide */
+@media (min-width: 1100px) { body:not(.compact) .scene { height: 180px; } }
+/* Pausing freezes the snow where it is; the lights stay lit. */
+.still header::before, .still header::after { animation-play-state: paused; }
 .topline { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .season-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
 .eyebrow { font-family: var(--font-display); font-style: italic; font-size: 20px; line-height: 1.2; color: var(--gold); }
@@ -75,6 +95,19 @@ select {
 .lang-switch button, .seg button { font-size: 12px; font-weight: 700; letter-spacing: .06em; border: 0; border-radius: 999px; padding: 5px 11px; background: transparent; color: var(--frost); }
 .lang-switch button:hover, .seg button:hover { color: var(--snow); }
 .lang-switch button[aria-pressed="true"], .seg button[aria-pressed="true"] { background: var(--line); color: var(--snow); }
+.top-controls { display: flex; align-items: center; gap: 8px; flex: none; }
+.lang-switch { background: var(--night); } /* opaque, so the snow doesn't drift through the labels */
+.motion-btn {
+  display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px; margin: 0;
+  font: inherit; border: 1px solid var(--line); border-radius: 999px; background: var(--night); color: var(--frost); cursor: pointer;
+}
+.motion-btn:hover { color: var(--snow); border-color: var(--sage); }
+.motion-btn svg { display: block; flex: none; }
+.motion-btn .ico-pause, .motion-btn .ico-play { width: 11px; height: 11px; fill: currentColor; }
+.motion-btn .ico-flake { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.motion-btn .ico-play, .still .motion-btn .ico-pause { display: none; }
+.still .motion-btn .ico-play { display: block; }
+@media (prefers-reduced-motion: reduce) { .motion-btn { display: none; } }
 .stack { display: flex; flex-direction: column; gap: 10px; }
 #joinView .stack { gap: 8px; }
 h1 {
@@ -209,7 +242,35 @@ code { font-family: var(--font-code); font-size: .88em; background: var(--panel-
 .expect .worth { color: var(--gold); }
 
 /* Editor: a transparent textarea over a highlighted layer with identical metrics */
-.editor { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); display: flex; flex-direction: column; }
+.editor { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); position: relative; margin-top: 8px; display: flex; flex-direction: column; }
+/* A string of lights along the top of the editor: each bulb hangs from its own sagging length of wire, so it fits any width.
+   A bulb is a glass cone (b) on a pale socket (b::before) with a glint; it twinkles by dimming its glow, never by going see-through. */
+.lights { position: absolute; left: 12px; right: 12px; bottom: 100%; height: 22px; margin-bottom: -9px; display: flex; pointer-events: none; z-index: 1; }
+.lights i { flex: 1; position: relative; --c: #e0533e; --g: rgba(224, 83, 62, .55); }
+.lights i:nth-child(4n+2) { --c: #ecc970; --g: rgba(236, 201, 112, .55); }
+.lights i:nth-child(4n+3) { --c: #a3d47e; --g: rgba(163, 212, 126, .5); }
+.lights i:nth-child(4n+4) { --c: #8cc6e6; --g: rgba(140, 198, 230, .55); }
+.lights i::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 7px;
+  border-bottom: 1.5px solid #6b7a5c; border-radius: 0 0 50% 50% / 0 0 100% 100%;
+}
+.lights b {
+  position: absolute; left: 50%; top: 9px; width: 8px; height: 12px; margin-left: -4px;
+  border-radius: 45% 45% 50% 50% / 30% 30% 70% 70%;
+  background: radial-gradient(circle at 34% 32%, rgba(255, 255, 255, .6) 0 1px, transparent 1.8px), var(--c);
+  box-shadow: 0 2px 10px 1px var(--g);
+  animation: twinkle 3.1s ease-in-out infinite;
+  animation-delay: calc(var(--n) * -0.83s);
+}
+.lights b::before { content: ""; position: absolute; left: 50%; top: -4px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 1.5px 1.5px 1px 1px; background: #8f9a7e; }
+.lights i:nth-child(3n) b { animation-duration: 4.3s; }
+@keyframes twinkle { 50% { filter: brightness(.6) saturate(.8); box-shadow: 0 2px 4px 0 transparent; } }
+.editor:focus-within .lights b { box-shadow: 0 2px 13px 2px var(--g); }
+.lights.cheer b { animation: chase .5s ease-in-out 5 alternate both; animation-delay: calc(var(--n) * 45ms); }
+@keyframes chase { from { filter: brightness(.5); box-shadow: none; } to { filter: brightness(1.2); box-shadow: 0 2px 16px 4px var(--g); } }
+@media (max-width: 600px) { .lights i:nth-child(n+15) { display: none; } }
+.still .lights b, .still .lights.cheer b { animation: none; }
+@media (prefers-reduced-motion: reduce) { .lights b, .lights.cheer b { animation: none; } }
 .editor:focus-within { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
 .ce { position: relative; }
 .ce-hl, .ce-input {
@@ -390,6 +451,15 @@ td.pts { color: var(--gold); font-weight: 600; text-align: right; }
 .legend .key.hinted { height: 12px; box-shadow: inset 0 -3px 0 var(--gold); background: var(--panel-2); vertical-align: middle; }
 
 .fatal { border: 1px solid var(--brick-hi); background: rgba(122, 35, 29, .35); color: var(--snow); border-radius: 10px; padding: 14px 16px; }
+/* About: plain questions and answers under the game, for players and for search engines */
+.about { border-top: 1px solid var(--line); padding-top: 24px; display: flex; flex-direction: column; gap: 16px; }
+.about h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 28px; line-height: 1.1; color: var(--snow); }
+.faq { display: grid; gap: 18px 40px; }
+.faq h3 { margin: 0 0 4px; font-size: 15px; color: var(--snow); }
+.faq p { margin: 0; font-size: 14px; color: var(--frost); max-width: 62ch; }
+.faq a { color: var(--gold); }
+.faq b { color: var(--snow); }
+@media (min-width: 720px) { .faq { grid-template-columns: 1fr 1fr; } }
 footer { color: var(--frost); font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
 footer a { color: var(--gold); }
 

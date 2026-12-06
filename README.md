@@ -81,7 +81,7 @@ Its **answer key** is private and never goes in the repo: `backend/private/<id>.
 
 `checks` is optional: extra queries the tests grade, such as other correct solutions or wrong answers with the feedback they should get (`order`, `missing_rows`, `hidden_mismatch`…). Keep them here and not in the tests, so no answer ends up in the repo.
 
-To run a new season, add a folder with new challenges and its answer key, then run the tests. They check that every text is translated, that both languages have the same rows, that every reference answer returns rows and differs between the visible and hidden data, and that no expected order depends on ties. Then refresh `SEASON_SECRETS`. The site opens the active season, or the next one, or the most recent; a picker appears once there's more than one.
+To run a new season, add a folder with new challenges and its answer key, then run the tests. They check that every text is translated, that both languages have the same rows, that every reference answer returns rows and differs between the visible and hidden data, and that no expected order depends on ties. Then run `python tools/seo/make_seo.py`, which rewrites the season's dates and topics in `docs/llms.txt` and in the page's structured data (`test_seo.py` fails until you do), and refresh `SEASON_SECRETS`. The site opens the active season, or the next one, or the most recent; a picker appears once there's more than one.
 
 Keep the names, places and ids that a statement mentions (here Grand Elf Bartholomew, Vixen, the North Pole and the Frozen Lake) the same in the hidden data, so a query that looks them up stays correct.
 
@@ -100,13 +100,15 @@ backend/
     config.py    environment variables
   seasons/       one folder per season (public)
   private/       answer keys (git-ignored)
-  tests/         test_core.py (standard library) and test_api.py (pytest)
+  tests/         test_core.py (standard library), test_api.py and test_seo.py (pytest)
   pack_secrets.py
 docs/            the site: index.html, styles.css, config.js, js/ (app, editor, diagram, sql runner, i18n),
                  vendor/sql.js, fonts/, the icons and og.png (the link preview)
                  manifest.webmanifest and sw.js (installable, Try works offline)
+                 robots.txt, sitemap.xml and llms.txt (for search engines and AI assistants)
 e2e/             browser test against the real API
 tools/og/        the link-preview generator (python tools/og/make_og.py)
+tools/seo/       llms.txt and the structured data, from the season (python tools/seo/make_seo.py)
 tools/icons/     the app icons (python tools/icons/make_icons.py)
 ```
 
@@ -159,7 +161,7 @@ Rate limits are stored in the database, so they hold across restarts. Any host t
 
 ### 3. Continuous integration
 
-Add the `SEASON_SECRETS` secret under **Settings → Secrets and variables → Actions**. Every push then runs the game rules on SQLite and on Postgres, the FastAPI tests, and a browser test of the real page against the real API, plus an axe-core accessibility check of its main states (`e2e/test_a11y.py`, WCAG 2.1 AA, fails on serious or critical issues). A Lighthouse job, which needs no secret, holds the page to the scores in `lighthouserc.json`: performance and best practices 90+, accessibility 95+.
+Add the `SEASON_SECRETS` secret under **Settings → Secrets and variables → Actions**. Every push then runs the game rules on SQLite and on Postgres, the FastAPI tests, and a browser test of the real page against the real API, plus an axe-core accessibility check of its main states (`e2e/test_a11y.py`, WCAG 2.1 AA, fails on serious or critical issues). A Lighthouse job, which needs no secret, holds the page to the scores in `lighthouserc.json`: performance and best practices 90+, accessibility and SEO 95+.
 
 ### 4. Keeping the API awake in December
 

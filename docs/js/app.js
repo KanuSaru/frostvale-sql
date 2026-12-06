@@ -7,7 +7,7 @@ const KEYS = {
   token: "frostvale-token", drafts: "frostvale-drafts", current: "frostvale-current",
   lang: "frostvale-lang", season: "frostvale-season", kind: "frostvale-board",
   visited: "frostvale-visited", side: "frostvale-side",
-  history: "frostvale-history", warmup: "frostvale-warmup", offline: "frostvale-season-copy",
+  history: "frostvale-history", warmup: "frostvale-warmup", offline: "frostvale-season-copy", still: "frostvale-still",
 };
 const LANGS = ["en", "es"];
 const LOCALES = { en: "en-US", es: "es-CO" };
@@ -82,6 +82,13 @@ function applyStatic() {
   document.querySelectorAll("[data-i18n-placeholder]").forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
   document.querySelectorAll("[data-i18n-aria]").forEach(el => { el.setAttribute("aria-label", t(el.dataset.i18nAria)); });
   document.querySelectorAll(".lang-switch button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
+  $("motionBtn").title = t($("motionBtn").dataset.i18nAria);
+  // For search engines: the description and the canonical URL follow the language. index.html has no canonical
+  // of its own, because one HTML file serves both / and /?lang=es; Google reads the one set here when it renders.
+  document.querySelector('meta[name="description"]').content = t("metaDescription");
+  let canonical = document.querySelector('link[rel="canonical"]');
+  if (!canonical) { canonical = document.createElement("link"); canonical.rel = "canonical"; document.head.append(canonical); }
+  canonical.href = SITE_URL + "/" + (lang === "es" ? "?lang=es" : "");
 }
 
 function setLang(next) {
@@ -99,6 +106,7 @@ function setLang(next) {
   renderGroups();
   renderWarmup();
   tick();
+  setTitle();
 }
 document.querySelectorAll(".lang-switch button").forEach(b => { b.onclick = () => setLang(b.dataset.lang); });
 
@@ -471,6 +479,30 @@ function renderLevels() {
   $("progBar").style.width = (challenges.length ? n / challenges.length * 100 : 0) + "%";
 }
 
+// ---------- snow and lights ----------
+// The header snow and the lights over the editor move until the player pauses them, and the choice is kept.
+// With "reduce motion" on in the system nothing moves and the CSS hides the button.
+let still = store.get(KEYS.still, false) === true;
+function paintMotion() {
+  document.documentElement.classList.toggle("still", still);
+  const b = $("motionBtn"), k = still ? "motionPlay" : "motionPause";
+  b.dataset.i18nAria = k;
+  b.setAttribute("aria-label", t(k));
+  b.title = t(k);
+}
+paintMotion();
+$("motionBtn").onclick = () => { still = !still; store.set(KEYS.still, still); paintMotion(); };
+
+// The string of lights over the editor: one bulb per --n, and a quick chase on a correct answer.
+$("lights").innerHTML = Array.from({ length: 22 }, (_, i) => `<i style="--n:${i}"><b></b></i>`).join("");
+function cheer() {
+  const l = $("lights");
+  l.classList.remove("cheer");
+  void l.offsetWidth; // restart the animation on back-to-back solves
+  l.classList.add("cheer");
+  setTimeout(() => l.classList.remove("cheer"), 3600); // 5 × 0.5 s, plus up to 21 × 45 ms of stagger
+}
+
 function setVerdict(kind, html, sticky = true) {
   verdictSticky = sticky;
   const v = $("verdict");
@@ -622,6 +654,7 @@ async function submit() {
     if (r.first_blood) html += ` <span class="fb-badge">${t("firstBloodYou")}</span>`;
     html += next !== undefined ? ` <button type="button" class="primary" id="nextBtn">${t("nextChallenge")}</button>` : " " + t("allDone");
     setVerdict("ok", html);
+    cheer();
     const nb = $("nextBtn"); if (nb) nb.onclick = () => loadChallenge(next);
     renderLevels();
     showReview();
@@ -1149,11 +1182,20 @@ function hashChallenge() {
 function setHash(h) {
   if (location.hash !== "#" + h) history.replaceState(null, "", location.pathname + location.search + "#" + h);
 }
+// The view a visitor lands on keeps the site's own title, which is also what search engines index; once they
+// move to another challenge or tab (or arrive by a #link), the title names what's on screen.
+let landing = location.hash ? "" : null, moved = false;
 function setTitle() {
   const name = TABS.find(id => !panel(id).hidden);
   const c = challenges.length ? cur() : null;
-  const page = name === "challenges" ? (c && !season.locked ? L(c.title) : "") : t(name === "leaderboard" ? "tabLeaderboard" : "tabGroups");
-  document.title = page ? `${page} – Frostvale SQL` : "Frostvale SQL";
+  const view = name === "challenges" ? (c ? `challenges/${sid}/${current}` : null) : name;
+  // Without a #link a visit lands on a challenge, so another tab, even before the season loads, is a move.
+  if (view !== null && view !== landing) {
+    if (landing === null && name === "challenges") landing = view;
+    else moved = true;
+  }
+  const page = !moved && landing !== "" ? "" : name === "challenges" ? (c && !season.locked ? L(c.title) : "") : t(name === "leaderboard" ? "tabLeaderboard" : "tabGroups");
+  document.title = page ? `${page} – Frostvale SQL` : t("pageTitle");
 }
 function showTab(name) {
   name = String(name || "").split("/")[0];

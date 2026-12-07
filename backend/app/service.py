@@ -436,7 +436,7 @@ class Game:
         return {"left": int(class_id)}
 
     def class_view(self, player: dict, class_id, sid: str | None) -> dict:
-        """The class leaderboard for a season; the teacher also sees who got stuck where."""
+        """The class leaderboard for a season; whoever created it also sees who got stuck where."""
         pid = player["id"]
         cls = self.store.class_by_id(int(class_id))
         if not cls or (cls["owner_id"] != pid and not self.store.is_class_member(cls["id"], pid)):

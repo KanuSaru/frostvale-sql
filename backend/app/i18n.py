@@ -168,8 +168,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "es": "El nombre de la clase debe tener de 3 a 40 caracteres.",
     },
     "class_code_invalid": {
-        "en": "No class has that code. Ask your teacher for it.",
-        "es": "Ninguna clase tiene ese código. Pídeselo a tu profesor.",
+        "en": "No class has that code. Ask whoever created the class for it.",
+        "es": "Ninguna clase tiene ese código. Pídeselo a quien creó la clase.",
     },
     "class_not_found": {
         "en": "You're not part of that class.",

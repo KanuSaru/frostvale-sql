@@ -92,9 +92,10 @@ select {
   border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; max-width: 100%;
 }
 .lang-switch, .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; flex: none; }
-.lang-switch button, .seg button { font-size: 12px; font-weight: 700; letter-spacing: .06em; border: 0; border-radius: 999px; padding: 5px 11px; background: transparent; color: var(--frost); }
-.lang-switch button:hover, .seg button:hover { color: var(--snow); }
-.lang-switch button[aria-pressed="true"], .seg button[aria-pressed="true"] { background: var(--line); color: var(--snow); }
+.lang-switch a { display: inline-block; text-decoration: none; line-height: 1.5; }
+.lang-switch button, .lang-switch a, .seg button { font-size: 12px; font-weight: 700; letter-spacing: .06em; border: 0; border-radius: 999px; padding: 5px 11px; background: transparent; color: var(--frost); }
+.lang-switch button:hover, .lang-switch a:hover, .seg button:hover { color: var(--snow); }
+.lang-switch button[aria-pressed="true"], .lang-switch a[aria-current="page"], .seg button[aria-pressed="true"] { background: var(--line); color: var(--snow); }
 .top-controls { display: flex; align-items: center; gap: 8px; flex: none; }
 .lang-switch { background: var(--night); } /* opaque, so the snow doesn't drift through the labels */
 .motion-btn {
@@ -242,10 +243,11 @@ code { font-family: var(--font-code); font-size: .88em; background: var(--panel-
 .expect .worth { color: var(--gold); }
 
 /* Editor: a transparent textarea over a highlighted layer with identical metrics */
-.editor { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); position: relative; margin-top: 8px; display: flex; flex-direction: column; }
-/* A string of lights along the top of the editor: each bulb hangs from its own sagging length of wire, so it fits any width.
+.editor { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); position: relative; display: flex; flex-direction: column; }
+/* A string of lights hung inside the editor's top edge, corner to corner: each bulb hangs from its own sagging
+   length of wire, so it fits any width, and the code starts below them (the 30px top padding of .ce-hl/.ce-input).
    A bulb is a glass cone (b) on a pale socket (b::before) with a glint; it twinkles by dimming its glow, never by going see-through. */
-.lights { position: absolute; left: 12px; right: 12px; bottom: 100%; height: 22px; margin-bottom: -9px; display: flex; pointer-events: none; z-index: 1; }
+.lights { position: absolute; left: 4px; right: 4px; top: 0; height: 24px; display: flex; pointer-events: none; z-index: 1; }
 .lights i { flex: 1; position: relative; --c: #e0533e; --g: rgba(224, 83, 62, .55); }
 .lights i:nth-child(4n+2) { --c: #ecc970; --g: rgba(236, 201, 112, .55); }
 .lights i:nth-child(4n+3) { --c: #a3d47e; --g: rgba(163, 212, 126, .5); }
@@ -274,7 +276,7 @@ code { font-family: var(--font-code); font-size: .88em; background: var(--panel-
 .editor:focus-within { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
 .ce { position: relative; }
 .ce-hl, .ce-input {
-  margin: 0; border: 0; border-radius: 10px 10px 0 0; padding: 14px 16px;
+  margin: 0; border: 0; border-radius: 10px 10px 0 0; padding: 30px 16px 14px; /* the top 30px holds the lights */
   font-family: var(--font-code); font-size: 14px; line-height: 1.6; letter-spacing: normal;
   white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; tab-size: 2;
 }
@@ -451,7 +453,23 @@ td.pts { color: var(--gold); font-weight: 600; text-align: right; }
 .legend .key.hinted { height: 12px; box-shadow: inset 0 -3px 0 var(--gold); background: var(--panel-2); vertical-align: middle; }
 
 .fatal { border: 1px solid var(--brick-hi); background: rgba(122, 35, 29, .35); color: var(--snow); border-radius: 10px; padding: 14px 16px; }
-/* About: plain questions and answers under the game, for players and for search engines */
+/* The About page (/about/ and /es/about/): plain HTML with no script, written by tools/pages/make_pages.py.
+   Its snow holds still, so it needs no pause button. */
+.page-about header::before, .page-about header::after { animation: none; }
+.page-about h1 { font-size: clamp(40px, 8vw, 64px); line-height: 1; text-wrap: balance; }
+.page-about .scene { display: none; }
+@media (min-width: 1100px) { .page-about .scene { display: block; height: 170px; } }
+.back { font-family: var(--font-display); font-style: italic; font-size: 20px; line-height: 1.2; color: var(--gold); text-decoration: none; }
+.back:hover { text-decoration: underline; }
+.about-main { display: flex; flex-direction: column; gap: 32px; }
+.season-box { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); padding: 18px 20px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.season-box h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 28px; line-height: 1.1; color: var(--snow); }
+.season-box p, .season-box ul { margin: 0; color: var(--frost); }
+.season-box ul { padding-left: 20px; }
+.season-box b { color: var(--snow); }
+a.button.primary { background: var(--brick); border-color: var(--brick); }
+a.button.primary:hover { background: var(--brick-hi); border-color: var(--brick-hi); }
+/* Questions and answers on the About page */
 .about { border-top: 1px solid var(--line); padding-top: 24px; display: flex; flex-direction: column; gap: 16px; }
 .about h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 28px; line-height: 1.1; color: var(--snow); }
 .faq { display: grid; gap: 18px 40px; }

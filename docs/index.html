@@ -3,31 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Frostvale SQL: 15 free Christmas SQL challenges</title>
-<meta name="description" content="A free Christmas SQL challenge in English and Spanish: 15 challenges in Santa's workshop, from SELECT to WITH RECURSIVE. In your browser, no email or password.">
 <meta name="author" content="KanuSaru">
 <meta name="theme-color" content="#1e241c">
-<!-- No canonical here: app.js sets it per language (/ or /?lang=es), as Google advises when one page serves both. -->
-<link rel="alternate" hreflang="en" href="https://frostvale.erickdonado.com/">
-<link rel="alternate" hreflang="es" href="https://frostvale.erickdonado.com/?lang=es">
-<link rel="alternate" hreflang="x-default" href="https://frostvale.erickdonado.com/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Frostvale SQL">
-<meta property="og:title" content="Frostvale SQL">
-<meta property="og:description" content="15 Christmas SQL challenges with elves, toys and sleigh routes. Teams, classes and a live leaderboard, every December.">
+<!-- page:start: written by tools/pages/make_pages.py -->
+<title>Frostvale SQL: 15 free Christmas SQL challenges</title>
+<meta name="description" content="A free Christmas SQL challenge in English and Spanish: 15 challenges in Santa's workshop, from SELECT to WITH RECURSIVE. In your browser, no email or password.">
+<link rel="canonical" href="https://frostvale.erickdonado.com/">
+<link rel="alternate" hreflang="en" href="https://frostvale.erickdonado.com/">
+<link rel="alternate" hreflang="es" href="https://frostvale.erickdonado.com/es/">
+<link rel="alternate" hreflang="x-default" href="https://frostvale.erickdonado.com/">
+<meta property="og:title" content="Frostvale SQL: 15 free Christmas SQL challenges">
+<meta property="og:description" content="A free Christmas SQL challenge in English and Spanish: 15 challenges in Santa's workshop, from SELECT to WITH RECURSIVE. In your browser, no email or password.">
 <meta property="og:url" content="https://frostvale.erickdonado.com/">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="es_CO">
-<meta property="og:image" content="https://frostvale.erickdonado.com/og.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Frostvale SQL: 15 Christmas SQL challenges">
-<meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="manifest" href="manifest.webmanifest">
-<!-- seo:start -->
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
@@ -142,11 +134,19 @@
  ]
 }
 </script>
-<!-- seo:end -->
-<link rel="preload" href="fonts/atkinson-hyperlegible-400-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/im-fell-english-400-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="fonts/fonts.css">
-<link rel="stylesheet" href="styles.css">
+<!-- page:end -->
+<meta property="og:image" content="https://frostvale.erickdonado.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preload" href="/fonts/atkinson-hyperlegible-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/im-fell-english-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/styles.css">
 </head>
 <body>
 <a class="skip" href="#case" data-i18n="skipLink">Skip to the challenge</a>
@@ -472,53 +472,19 @@
     </div>
   </section>
 
-  <!-- Plain answers in the page itself, so search engines and AI assistants that don't run scripts can read them -->
-  <section class="about" aria-labelledby="aboutTitle">
-    <h2 id="aboutTitle" data-i18n="aboutTitle">About Frostvale SQL</h2>
-    <div class="faq">
-      <div>
-        <h3 data-i18n="faqWhatQ">What is Frostvale SQL?</h3>
-        <p data-i18n-html="faqWhatA">A free Christmas SQL challenge: 15 challenges about Santa's workshop (elves, toys, gift orders and sleigh routes) in four levels, from Basic to Expert. It runs every year from December 1 to January 1, Colombia time (UTC−5), in English and Spanish, with the database translated too.</p>
-      </div>
-      <div>
-        <h3 data-i18n="faqNeedQ">What do I need to play?</h3>
-        <p data-i18n-html="faqNeedA">Only a browser. Pick an alias and you get an access code: no email, no password, nothing to install. Queries use SQLite, and <b>Try</b> runs them right in your browser.</p>
-      </div>
-      <div>
-        <h3 data-i18n="faqSqlQ">What SQL does it cover?</h3>
-        <p data-i18n-html="faqSqlA"><code>SELECT</code>, <code>WHERE</code> and <code>ORDER BY</code>; <code>NULL</code>; <code>GROUP BY</code> and <code>HAVING</code>; <code>JOIN</code>, <code>LEFT JOIN</code> and self-joins; subqueries, <code>CASE</code> and <code>NOT EXISTS</code>; window functions such as <code>ROW_NUMBER</code> and <code>LAG</code>; CTEs and <code>WITH RECURSIVE</code> over trees and graphs.</p>
-      </div>
-      <div>
-        <h3 data-i18n="faqScoreQ">How is it scored?</h3>
-        <p data-i18n-html="faqScoreA">Basic challenges are worth 100 points, Intermediate 200, Advanced 300 and Expert 500. Each one scores once, a wrong answer costs nothing, and every answer is also checked against hidden data. Ties go to whoever got there first.</p>
-      </div>
-      <div>
-        <h3 data-i18n="faqOthersQ">Can I play with other people?</h3>
-        <p data-i18n-html="faqOthersA">Yes. Play in a team of up to four, ranked on the teams leaderboard, or join a class, which has a leaderboard of its own. Either way you share a code to bring people in.</p>
-      </div>
-      <div>
-        <h3 data-i18n="faqAfterQ">What happens when the season ends?</h3>
-        <p data-i18n-html="faqAfterA">It stays open as practice: the solutions and explanations are published, and answers no longer score.</p>
-      </div>
-      <div>
-        <h3 data-i18n="faqFreeQ">Is it free?</h3>
-        <p data-i18n-html="faqFreeA">Yes, free and open source under the MIT license. The code is on <a href="https://github.com/KanuSaru/frostvale-sql" rel="noopener">GitHub</a>.</p>
-      </div>
-    </div>
-  </section>
-
   <footer>
+    <a href="/about/" id="aboutLink" data-i18n="aboutLink">About Frostvale SQL</a>
     <span><span data-i18n="madeBy">Made by</span> <a href="https://github.com/KanuSaru" rel="noopener">KanuSaru</a> · <a href="https://github.com/KanuSaru/frostvale-sql" rel="noopener" data-i18n="source">Source on GitHub</a></span>
   </footer>
 </div>
 
-<script src="config.js"></script>
-<script src="js/i18n.js"></script>
-<script src="js/sqlrunner.js"></script>
-<script src="js/editor.js"></script>
-<script src="js/format.js"></script>
-<script src="js/diagram.js"></script>
-<script src="js/app.js"></script>
-<script src="js/pwa.js" defer></script>
+<script src="/config.js"></script>
+<script src="/js/i18n.js"></script>
+<script src="/js/sqlrunner.js"></script>
+<script src="/js/editor.js"></script>
+<script src="/js/format.js"></script>
+<script src="/js/diagram.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/pwa.js" defer></script>
 </body>
 </html>

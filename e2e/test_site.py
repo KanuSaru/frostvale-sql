@@ -49,7 +49,7 @@ def typed_in(cid, lang="en"):
 def title(cid, lang="en"):
     return SEASON.by_id[cid]["title"][lang]
 API = "http://127.0.0.1:8000"
-SITE = "http://localhost:5500/index.html"
+SITE = "http://localhost:5500/"
 
 
 def call(method, path, body=None, token=None):
@@ -202,27 +202,31 @@ def run_wide(shots: Path | None):
     with sync_playwright() as p:
         browser = getattr(p, BROWSER).launch()
         page = browser.new_page(viewport={"width": 1280, "height": 900})
-        errors = []
+        errors, missing = [], []
         page.on("pageerror", lambda e: errors.append(str(e)))
+        # every file the page asks for exists, from a nested address too (a relative path wouldn't)
+        page.on("requestfinished", lambda r: r.url.startswith(SITE) and r.response() and r.response().status >= 400 and missing.append(r.url))
 
         # a link to one challenge opens it, without the page jumping down on load
-        page.goto(SITE + "#challenges/3")
+        page.goto(SITE + "challenges/3/")
         expect(page.locator("#caseTitle")).to_have_text(title(3))
         expect(page).to_have_title(f"{title(3)} – Frostvale SQL")
         assert page.evaluate("scrollY") == 0, "the page scrolled itself on load"
 
-        # typing another number in the address bar opens it; Back returns
+        # an old #link typed in still opens, and the address becomes the new kind; Back returns
         page.evaluate("location.hash = '#challenges/5'")
         expect(page.locator("#caseTitle")).to_have_text(title(5))
+        expect(page).to_have_url(SITE + "challenges/5/")
         page.go_back()
         expect(page.locator("#caseTitle")).to_have_text(title(3))
 
         # an old #leaderboard link opens the tab without jumping down the page
         page.goto(SITE + "#leaderboard")
         expect(page.locator("#panel-leaderboard")).to_be_visible()
+        expect(page).to_have_url(SITE + "leaderboard/")
         page.wait_for_timeout(500)
         assert page.evaluate("scrollY") == 0, "a #leaderboard link scrolled the page"
-        page.goto(SITE + "#challenges/3")
+        page.goto(SITE + "challenges/3/")
         expect(page.locator("#caseTitle")).to_have_text(title(3))
 
         # the first Tab stop skips to the challenge
@@ -278,7 +282,7 @@ def run_wide(shots: Path | None):
         page.click("#warmStart")
         expect(page.locator("#warmup")).to_be_hidden()
         expect(page.locator("#caseTitle")).to_have_text(title(1))
-        page.goto(SITE + "#challenges/3")
+        page.goto(SITE + "challenges/3/")
         expect(page.locator("#caseTitle")).to_have_text(title(3))
 
         # Format lays the query out, and Undo takes it back
@@ -315,7 +319,7 @@ def run_wide(shots: Path | None):
         page.click("#submitBtn")
         page.click("#nextBtn")
         expect(page.locator("#caseTitle")).to_have_text(title(4))
-        expect(page).to_have_url(re.compile(r"#challenges/4$"))
+        expect(page).to_have_url(SITE + "challenges/4/")
 
         # Alt+↓ / Alt+↑ change challenge, even from the editor
         page.focus("#sql")
@@ -341,7 +345,8 @@ def run_wide(shots: Path | None):
         page.click("#historyList [data-use='1']")
         expect(page.locator("#sql")).to_have_value(answer(1).strip())
 
-        # the share card is drawn in the page
+        # the share card is drawn in the page, logo included, from a challenge's address
+        assert "/challenges/" in page.url, page.url
         page.click("#shareBtn")
         expect(page.locator("#shareBox")).to_be_visible()
         page.wait_for_function("document.getElementById('shareImg').naturalWidth === 1200")
@@ -351,6 +356,7 @@ def run_wide(shots: Path | None):
             page.screenshot(path=str(shots / "e2e-wide.png"), full_page=True)
 
         assert not errors, errors
+        assert not missing, f"not found: {missing}"
         browser.close()
 
 
@@ -362,23 +368,60 @@ def run_head_and_motion():
         browser = getattr(p, BROWSER).launch()
         errors = []
 
-        # the page a visit lands on keeps the site's title; moving to another challenge names it
+        # the page a visit lands on keeps the site's address and title; moving to another challenge names it
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(SITE)
         expect(page.locator("#caseTitle")).to_have_text(title(1))
         expect(page).to_have_title("Frostvale SQL: 15 free Christmas SQL challenges")
+        expect(page).to_have_url(SITE)
         expect(page.locator(canonical)).to_have_attribute("href", "https://frostvale.erickdonado.com/")
         page.click(".chip[data-i='1']")
         expect(page).to_have_title(f"{title(2)} – Frostvale SQL")
+        expect(page).to_have_url(SITE + "challenges/2/")
 
-        # Spanish has its own canonical URL, title and description; the remembered challenge is a landing too
-        page.goto(SITE + "?lang=es")
+        # Spanish lives under /es/, with its own canonical URL, title and description;
+        # the remembered challenge is a landing too
+        page.goto(SITE + "es/")
         expect(page.locator("#caseTitle")).to_have_text(title(2, "es"))
         expect(page).to_have_title("Frostvale SQL: 15 retos de SQL navideños y gratis")
-        expect(page.locator(canonical)).to_have_attribute("href", "https://frostvale.erickdonado.com/?lang=es")
+        expect(page).to_have_url(SITE + "es/")
+        expect(page.locator(canonical)).to_have_attribute("href", "https://frostvale.erickdonado.com/es/")
         assert page.locator("meta[name=description]").get_attribute("content").startswith("Un reto de SQL")
+        # switching language moves the address to its twin, and an old ?lang= link lands under /es/
+        page.goto(SITE + "leaderboard/")
+        page.click("button[data-lang=es]")
+        expect(page).to_have_url(SITE + "es/leaderboard/")
+        # the choice is remembered: the English address of a later visit moves to its Spanish twin
+        page.goto(SITE + "groups/")
+        expect(page).to_have_url(SITE + "es/groups/")
+        expect(page.locator("#tab-leaderboard")).to_have_text("Clasificación")
+        page.click("button[data-lang=en]")
+        page.goto(SITE + "?lang=es")
+        expect(page).to_have_url(SITE + "es/")
+        page.click("button[data-lang=en]")
         page.close()
+
+        # the About page is plain HTML in each language, linked from the footer
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        page.goto(SITE)
+        page.click("#aboutLink")
+        expect(page).to_have_url(SITE + "about/")
+        expect(page.locator("h1")).to_have_text("About Frostvale SQL")
+        page.click(".lang-switch a[lang=es]")
+        expect(page).to_have_url(SITE + "es/about/")
+        expect(page.locator("h1")).to_have_text("Acerca de Frostvale SQL")
+        page.click(".back")
+        expect(page).to_have_url(SITE + "es/")
+        page.close()
+
+        # without scripts (as most AI crawlers read it), /es/ is already in Spanish
+        context = browser.new_context(java_script_enabled=False)
+        page = context.new_page()
+        page.goto(SITE + "es/challenges/3/")
+        expect(page.locator(".join-row h2")).to_have_text("Únete a la temporada")
+        expect(page.locator("#tab-leaderboard")).to_have_text("Clasificación")
+        context.close()
 
         # switching tab while the server is still waking up is a move too
         page = browser.new_page(viewport={"width": 1280, "height": 900})
@@ -419,6 +462,39 @@ def run_head_and_motion():
             name = page.evaluate(f"getComputedStyle(document.querySelector('header'), '{layer}').animationName")
             assert name == "none", f"header{layer} still animates with reduced motion: {name}"
         assert page.evaluate("getComputedStyle(document.querySelector('.lights b')).animationName") == "none"
+        context.close()
+
+        # offline, the service worker still opens the About pages, and any view of the app from its shell
+        # (Chromium only: Playwright doesn't run service workers in Firefox or WebKit)
+        if BROWSER == "chromium":
+            context = browser.new_context(viewport={"width": 1280, "height": 900})
+            page = context.new_page()
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(SITE)
+            expect(page.locator("#caseTitle")).to_have_text(title(1))
+            page.evaluate("navigator.serviceWorker.ready.then(() => true)")
+            page.wait_for_function("!!navigator.serviceWorker.controller")
+            # drop the copy of the app page the visit to / kept: a visit to any other view of the app keeps it again
+            page.evaluate("caches.keys().then(ks => Promise.all(ks.map(k => caches.open(k).then(c => c.delete('/')))))")
+            page.goto(SITE + "es/challenges/3/")
+            expect(page.locator("#caseTitle")).to_have_text(title(3, "es"))
+            for _ in range(50):
+                if page.evaluate("caches.match('/').then(r => !!r)"):
+                    break
+                page.wait_for_timeout(100)
+            else:
+                raise AssertionError("a visit to /es/challenges/3/ didn't keep a copy of the app page for offline use")
+            page.click("button[data-lang=en]")
+            context.set_offline(True)
+            for path, heading in (("about/", "About Frostvale SQL"), ("es/about/", "Acerca de Frostvale SQL")):
+                page.goto(SITE + path)
+                expect(page.locator("h1")).to_have_text(heading)
+            page.goto(SITE + "es/challenges/3/")
+            expect(page.locator("#tab-leaderboard")).to_have_text("Clasificación")
+            page.goto(SITE + "leaderboard/")
+            expect(page.locator("#tab-leaderboard")).to_have_text("Leaderboard")
+            expect(page.locator("#panel-leaderboard")).to_be_visible()
+            context.close()
 
         assert not errors, errors
         browser.close()

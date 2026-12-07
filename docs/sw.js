@@ -17,6 +17,8 @@ const CACHE = "frostvale-shell-v1";
 
 const SHELL = [
   "./",
+  "about/",
+  "es/about/",
   "styles.css",
   "config.js",
   "manifest.webmanifest",
@@ -46,6 +48,14 @@ const SHELL = [
 const SCOPE = new URL("./", self.location).href;
 const ROOT = new URL("./", self.location).pathname;
 const SLOW_CHANGING = ["vendor/", "fonts/", "icons/"].map(p => ROOT + p);
+// The About pages, kept for offline use under their own addresses.
+const ABOUT = ["about/", "es/about/"].map(p => ROOT + p);
+// The app's addresses: each is a copy of index.html, and any of them refreshes the one offline copy, kept
+// under "./". Not every navigation: opening /llms.txt or /og.png in a tab is one too.
+const APP = /^(es\/)?((challenges\/\d+|leaderboard|groups)\/)?$/;
+function appPage(path) {
+  return path.startsWith(ROOT) && APP.test(path.slice(ROOT.length));
+}
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
@@ -74,15 +84,20 @@ async function store(key, response) {
   await cache.put(key, response);
 }
 
-// The page: network-first, falling back to the cached shell. Every page URL in
-// scope (?lang=es included) is the same index.html, kept under "./".
+// The page: network-first, falling back to a cached copy. The About pages have their
+// own copies. Every page of the app (/es/, /challenges/3/, /leaderboard/…) is a copy of
+// index.html that reads its view (and language) from the address, so offline any of them
+// opens from the one copy under "./", which the last visit to any of them refreshed: it
+// stays in step with the app's code, which is refreshed on every visit too.
 async function navigate(event) {
+  const path = new URL(event.request.url).pathname.replace(/index\.html$/, "");
+  const key = ABOUT.includes(path) ? new URL(path, SCOPE).href : appPage(path) ? SCOPE : null;
   try {
     const response = await fetch(event.request);
-    if (new URL(event.request.url).pathname === ROOT) event.waitUntil(store(SCOPE, response.clone()));
+    if (key) event.waitUntil(store(key, response.clone()));
     return response;
   } catch (err) {
-    const cached = await caches.match(SCOPE);
+    const cached = (key && await caches.match(key)) || await caches.match(SCOPE);
     if (cached) return cached;
     throw err;
   }

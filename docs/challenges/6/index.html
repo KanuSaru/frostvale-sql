@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="author" content="KanuSaru">
+<meta name="theme-color" content="#1e241c">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Frostvale SQL">
+<!-- page:start: written by tools/pages/make_pages.py -->
+<title>Challenge 6 – Frostvale SQL</title>
+<meta name="description" content="A free Christmas SQL challenge in English and Spanish: 15 challenges in Santa's workshop, from SELECT to WITH RECURSIVE. In your browser, no email or password.">
+<link rel="canonical" href="https://frostvale.erickdonado.com/challenges/6/">
+<link rel="alternate" hreflang="en" href="https://frostvale.erickdonado.com/challenges/6/">
+<link rel="alternate" hreflang="es" href="https://frostvale.erickdonado.com/es/challenges/6/">
+<link rel="alternate" hreflang="x-default" href="https://frostvale.erickdonado.com/challenges/6/">
+<meta property="og:title" content="Challenge 6 – Frostvale SQL">
+<meta property="og:description" content="A free Christmas SQL challenge in English and Spanish: 15 challenges in Santa's workshop, from SELECT to WITH RECURSIVE. In your browser, no email or password.">
+<meta property="og:url" content="https://frostvale.erickdonado.com/challenges/6/">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="es_CO">
+<meta property="og:image:alt" content="Frostvale SQL: 15 Christmas SQL challenges">
+<!-- page:end -->
+<meta property="og:image" content="https://frostvale.erickdonado.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preload" href="/fonts/atkinson-hyperlegible-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/im-fell-english-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<a class="skip" href="#case" data-i18n="skipLink">Skip to the challenge</a>
+<div class="wrap">
+  <header>
+    <div class="topline">
+      <div class="season-pick">
+        <div class="eyebrow" id="seasonName" data-i18n="seasonFallback">Christmas season</div>
+        <label class="sr" for="seasonSelect" data-i18n="seasonPickerLabel">Season</label>
+        <select id="seasonSelect" hidden></select>
+      </div>
+      <div class="top-controls">
+        <button type="button" class="motion-btn" id="motionBtn" data-i18n-aria="motionPause" aria-label="Pause snow and lights" title="Pause snow and lights">
+          <svg class="ico-pause" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><rect x="2.5" y="2" width="2.6" height="8" rx=".6"/><rect x="6.9" y="2" width="2.6" height="8" rx=".6"/></svg>
+          <svg class="ico-play" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M3.4 2.3v7.4a.6.6 0 0 0 .92.5l5.8-3.7a.6.6 0 0 0 0-1L4.32 1.8a.6.6 0 0 0-.92.5z"/></svg>
+          <svg class="ico-flake" viewBox="-8 -8 16 16" aria-hidden="true" focusable="false"><g id="flakeArm"><path d="M0-6.5V6.5M-1.9-5.6L0-4L1.9-5.6M-1.9 5.6L0 4L1.9 5.6"/></g><use href="#flakeArm" transform="rotate(60)"/><use href="#flakeArm" transform="rotate(120)"/></svg>
+        </button>
+        <div class="lang-switch" role="group" aria-label="Language / Idioma">
+          <button type="button" data-lang="en" aria-pressed="true" lang="en">EN</button>
+          <button type="button" data-lang="es" aria-pressed="false" lang="es">ES</button>
+        </div>
+      </div>
+    </div>
+    <div class="title-row">
+      <h1 translate="no">Frostvale</h1>
+      <div class="season"><span class="pill" id="seasonPill" hidden></span><span id="countdown" data-i18n="connecting">Connecting to the server…</span></div>
+    </div>
+    <p class="lede" data-i18n-html="lede">Fifteen challenges from Santa's workshop, with elves, toys, gift orders and sleigh routes, from a basic <code>SELECT</code> to <code>WITH RECURSIVE</code>. Try your queries in the browser and submit them to climb the leaderboard.</p>
+    <svg class="scene" viewBox="0 0 240 170" aria-hidden="true" focusable="false">
+      <rect x="113" y="132" width="14" height="26" fill="#5a3d2b"/><rect x="120" y="132" width="7" height="26" fill="#47301f"/>
+      <path d="M120 52L58 140q10.3333 6 20.6667 0 t20.6667 0 t20.6667 0 t20.6667 0 t20.6667 0 t20.6667 0Z" fill="#4a5b41"/><path d="M120 52L182 140q-10.3333 6 -20.6667 0 t-20.6667 0 t-20.6667 0Z" fill="#3a4834"/><path d="M59 138.4q10.1667 6 20.3333 0 t20.3333 0 t20.3333 0 t20.3333 0 t20.3333 0 t20.3333 0" fill="none" stroke="#eee7d4" stroke-width="2.2" stroke-linecap="round" opacity=".8"/>
+      <path d="M120 32L70 104q12.5 5 25 0 t25 0 t25 0 t25 0Z" fill="#556749"/><path d="M120 32L170 104q-12.5 5 -25 0 t-25 0Z" fill="#44533b"/><path d="M71 102.4q12.25 5 24.5 0 t24.5 0 t24.5 0 t24.5 0" fill="none" stroke="#eee7d4" stroke-width="2.2" stroke-linecap="round" opacity=".8"/>
+      <path d="M120 14L86 72q8.5 4 17 0 t17 0 t17 0 t17 0Z" fill="#617353"/><path d="M120 14L154 72q-8.5 4 -17 0 t-17 0Z" fill="#4f5f44"/><path d="M87 70.4q8.25 4 16.5 0 t16.5 0 t16.5 0 t16.5 0" fill="none" stroke="#eee7d4" stroke-width="2.2" stroke-linecap="round" opacity=".8"/>
+      <circle cx="110" cy="50" r="3.6" fill="#e0533e"/><circle cx="108.8" cy="48.7" r="1.1" fill="#fff" opacity=".55"/><circle cx="128" cy="40" r="3.6" fill="#ecc970"/><circle cx="126.8" cy="38.7" r="1.1" fill="#fff" opacity=".55"/><circle cx="127" cy="62" r="3.6" fill="#8cc6e6"/><circle cx="125.8" cy="60.7" r="1.1" fill="#fff" opacity=".55"/><circle cx="92" cy="92" r="3.6" fill="#ecc970"/><circle cx="90.8" cy="90.7" r="1.1" fill="#fff" opacity=".55"/><circle cx="116" cy="84" r="3.6" fill="#e0533e"/><circle cx="114.8" cy="82.7" r="1.1" fill="#fff" opacity=".55"/><circle cx="146" cy="95" r="3.6" fill="#8cc6e6"/><circle cx="144.8" cy="93.7" r="1.1" fill="#fff" opacity=".55"/><circle cx="86" cy="124" r="3.6" fill="#e0533e"/><circle cx="84.8" cy="122.7" r="1.1" fill="#fff" opacity=".55"/><circle cx="110" cy="114" r="3.6" fill="#ecc970"/><circle cx="108.8" cy="112.7" r="1.1" fill="#fff" opacity=".55"/><circle cx="134" cy="122" r="3.6" fill="#8cc6e6"/><circle cx="132.8" cy="120.7" r="1.1" fill="#fff" opacity=".55"/><circle cx="156" cy="112" r="3.6" fill="#e0533e"/><circle cx="154.8" cy="110.7" r="1.1" fill="#fff" opacity=".55"/>
+      <polygon points="120,1.5 122.5,8.6 130,8.7 124,13.2 126.2,20.4 120,16.2 113.8,20.4 116,13.2 110,8.7 117.5,8.6" fill="#e3c27a"/>
+      <g><rect x="44" y="131" width="34" height="27" fill="#7a231d"/><rect x="44" y="131" width="34" height="2.5" fill="#000" opacity=".22"/><rect x="44" y="141" width="34" height="4.8" fill="#d8b76c"/><rect x="41" y="122" width="40" height="9" fill="#8f2c24"/><rect x="58" y="122" width="6" height="36" fill="#d8b76c"/><ellipse cx="55.9" cy="119.4" rx="5.1" ry="3.3" transform="rotate(-25 55.9 119.4)" fill="#d8b76c"/><ellipse cx="66.1" cy="119.4" rx="5.1" ry="3.3" transform="rotate(25 66.1 119.4)" fill="#d8b76c"/><circle cx="61" cy="120.8" r="2.28" fill="#d8b76c"/></g>
+      <g><rect x="86" y="145" width="22" height="13" fill="#50707e"/><rect x="86" y="145" width="22" height="2.5" fill="#000" opacity=".22"/><rect x="86" y="149.5" width="22" height="3.2" fill="#eee7d4"/><rect x="83" y="139" width="28" height="6" fill="#5e8290"/><rect x="95" y="139" width="4" height="19" fill="#eee7d4"/><ellipse cx="93.6" cy="136.4" rx="3.4" ry="2.2" transform="rotate(-25 93.6 136.4)" fill="#eee7d4"/><ellipse cx="100.4" cy="136.4" rx="3.4" ry="2.2" transform="rotate(25 100.4 136.4)" fill="#eee7d4"/><circle cx="97" cy="137.8" r="1.52" fill="#eee7d4"/></g>
+      <g><rect x="164" y="123" width="30" height="35" fill="#667256"/><rect x="164" y="123" width="30" height="2.5" fill="#000" opacity=".22"/><rect x="164" y="136" width="30" height="4.8" fill="#eee7d4"/><rect x="161" y="114" width="36" height="9" fill="#7a8a66"/><rect x="176" y="114" width="6" height="44" fill="#eee7d4"/><ellipse cx="173.9" cy="111.4" rx="5.1" ry="3.3" transform="rotate(-25 173.9 111.4)" fill="#eee7d4"/><ellipse cx="184.1" cy="111.4" rx="5.1" ry="3.3" transform="rotate(25 184.1 111.4)" fill="#eee7d4"/><circle cx="179" cy="112.8" r="2.28" fill="#eee7d4"/></g>
+      <g><rect x="132" y="142" width="26" height="16" fill="#d8b76c"/><rect x="132" y="142" width="26" height="2.5" fill="#000" opacity=".22"/><rect x="132" y="147.5" width="26" height="4" fill="#7a231d"/><rect x="129" y="135" width="32" height="7" fill="#e3c788"/><rect x="142.5" y="135" width="5" height="23" fill="#7a231d"/><ellipse cx="140.75" cy="132.4" rx="4.25" ry="2.75" transform="rotate(-25 140.75 132.4)" fill="#7a231d"/><ellipse cx="149.25" cy="132.4" rx="4.25" ry="2.75" transform="rotate(25 149.25 132.4)" fill="#7a231d"/><circle cx="145" cy="133.8" r="1.9" fill="#7a231d"/></g>
+      <path d="M2 165C22 155 48 158.5 70 157C96 155 114 159 136 157C160 155 188 157.5 206 156.5C222 156 234 160 238 165Z" fill="#e6e0cc" opacity=".9"/>
+    </svg>
+  </header>
+
+  <div id="fatal" class="fatal" hidden></div>
+
+  <section class="player" id="player" data-i18n-aria="yourAccount" aria-label="Your account">
+    <div id="joinView">
+      <form id="joinForm" autocomplete="off" novalidate>
+        <div class="stack">
+          <div class="form-row join-row">
+            <h2 data-i18n="joinTitle">Join the season</h2>
+            <label class="sr" for="aliasInput" data-i18n="aliasLabel">Alias</label>
+            <input type="text" id="aliasInput" data-i18n-placeholder="aliasPh" placeholder="Alias (3 to 24 characters)" maxlength="24" required>
+            <label class="sr" for="schoolInput" data-i18n="schoolLabel">University or school</label>
+            <input type="text" id="schoolInput" data-i18n-placeholder="schoolPh" placeholder="University or school (optional)" maxlength="40">
+            <button class="primary" type="submit" id="joinBtn" data-i18n="joinBtn">Join</button>
+          </div>
+          <div class="form-msg" id="joinMsg" role="alert"></div>
+          <p class="join-foot"><span data-i18n="joinIntro">Pick an alias for the leaderboard. No email or password: you get an access code instead.</span> <button type="button" class="linkish" id="haveCodeBtn" data-i18n="haveCode">I already have an access code</button></p>
+        </div>
+      </form>
+      <form id="codeForm" autocomplete="off" hidden>
+        <div class="stack">
+          <h2 data-i18n="codeTitle">Sign in with your code</h2>
+          <div class="form-row">
+            <label class="sr" for="codeInput" data-i18n="codeLabel">Access code</label>
+            <input type="text" id="codeInput" spellcheck="false" autocapitalize="off" data-i18n-placeholder="codePh" placeholder="Paste your access code" required>
+            <button class="primary" type="submit" data-i18n="codeBtn">Sign in</button>
+          </div>
+          <div class="form-msg" id="codeMsg" role="alert"></div>
+          <div><button type="button" class="linkish" id="backToJoinBtn" data-i18n="newAlias">Create a new alias</button></div>
+        </div>
+      </form>
+    </div>
+
+    <div id="meView" hidden>
+      <div class="me-line">
+        <span class="me-alias" id="meAlias"></span>
+        <span class="me-stats" id="meStats"></span>
+      </div>
+      <div class="me-levels" id="meLevels" data-i18n-aria="levelProgress" role="group" aria-label="Progress by level"></div>
+      <ul class="me-badges" id="meBadges" data-i18n-aria="badgesLabel" aria-label="Badges"></ul>
+      <section class="recap" id="meRecap" hidden aria-labelledby="recapTitle">
+        <h3 id="recapTitle" data-i18n="recapTitle">Your season</h3>
+        <ul id="recapFacts"></ul>
+      </section>
+      <p class="me-team" id="meTeam"></p>
+      <div class="token-box" id="tokenBox" hidden>
+        <p id="tokenIntro"></p>
+        <div class="token-row">
+          <div class="token-value" id="tokenValue"></div>
+          <button type="button" id="copyTokenBtn" data-i18n="copyCode">Copy code</button>
+          <button type="button" class="ghost" id="hideTokenBtn"></button>
+        </div>
+      </div>
+      <div class="share-box" id="shareBox" hidden>
+        <img id="shareImg" alt="" width="1200" height="630">
+        <div class="row">
+          <button type="button" class="primary" id="shareNativeBtn" hidden data-i18n="shareNative">Share…</button>
+          <a class="button" id="shareDownload" download="frostvale-result.png" data-i18n="shareDownload">Download image</a>
+          <button type="button" id="shareCopyBtn" data-i18n="shareCopy">Copy text</button>
+          <button type="button" class="ghost" id="shareCloseBtn" data-i18n="close">Close</button>
+        </div>
+      </div>
+      <div class="me-actions">
+        <button type="button" class="linkish" id="shareBtn" data-i18n="shareBtn">Share my result</button>
+        <button type="button" class="linkish" id="showTokenBtn" data-i18n="showCode">Show my access code</button>
+        <button type="button" class="linkish" id="logoutBtn" data-i18n="logout">Sign out on this device</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-challenges" aria-controls="panel-challenges" aria-selected="true" data-i18n="tabChallenges">Challenges</button>
+    <button class="tab" role="tab" id="tab-leaderboard" aria-controls="panel-leaderboard" aria-selected="false" data-i18n="tabLeaderboard">Leaderboard</button>
+    <button class="tab" role="tab" id="tab-groups" aria-controls="panel-groups" aria-selected="false" data-i18n="tabGroups">Teams &amp; classes</button>
+  </div>
+
+  <!-- Challenges -->
+  <section class="panel" id="panel-challenges" role="tabpanel" aria-labelledby="tab-challenges">
+    <aside class="picker">
+      <h2 class="sr" data-i18n="challengesHeading">Challenges</h2>
+      <div class="seg side-tabs" id="sideTabs" role="group" data-i18n-aria="sideLabel" aria-label="Sidebar">
+        <button type="button" data-side="levels" aria-pressed="true" data-i18n="tabChallenges">Challenges</button>
+        <button type="button" data-side="tables" aria-pressed="false" data-i18n="sideTables">Tables</button>
+        <button type="button" data-side="guide" aria-pressed="false" translate="no">SQL</button>
+      </div>
+      <div class="side-pane" id="sideLevels">
+        <div class="progress"><span id="progText"></span><div class="bar"><i id="progBar"></i></div></div>
+        <nav class="levels" id="levels" data-i18n-aria="challengeList" aria-label="Challenge list"></nav>
+        <p class="picker-key" id="pickerKey" data-i18n-html="pickerKey" hidden></p>
+      </div>
+      <div class="side-pane" id="sideTables" hidden>
+        <p class="tables-hint" data-i18n="tablesHint">Click a name to add it to your query.</p>
+        <div class="tables-ref" id="tablesList" translate="no"></div>
+      </div>
+      <div class="side-pane" id="sideGuide" hidden>
+        <p class="tables-hint" data-i18n="guideHint">Pick an example to put it in the editor, then change the names.</p>
+        <div class="guide" id="guideSide"></div>
+      </div>
+    </aside>
+    <div class="main">
+
+    <details class="schema">
+      <summary data-i18n="schemaTitle">Database schema</summary>
+      <div class="schema-body">
+        <div class="diagram-scroll" id="schemaDiagram" translate="no"></div>
+        <p class="schema-note" id="schemaNote"></p>
+      </div>
+    </details>
+
+    <details class="schema guide-mobile">
+      <summary data-i18n="guideTitle">SQL quick reference</summary>
+      <div class="schema-body">
+        <p class="tables-hint" data-i18n="guideHint">Pick an example to put it in the editor, then change the names.</p>
+        <div class="guide" id="guideMain"></div>
+      </div>
+    </details>
+
+    <section class="warmup" id="warmup" hidden aria-labelledby="warmupTitle">
+      <div class="warmup-head">
+        <h2 id="warmupTitle" data-i18n="warmupTitle">Warm-up: no points, just the controls</h2>
+        <button type="button" class="linkish" id="warmupSkip" data-i18n="warmupSkip">Skip</button>
+      </div>
+      <ol class="warmup-steps" id="warmupSteps"></ol>
+    </section>
+
+    <article class="case" id="case" tabindex="-1" hidden>
+      <div class="case-head">
+        <div class="case-meta" id="caseMeta"></div>
+        <h2 id="caseTitle"></h2>
+        <div class="concepts" id="caseConcepts"></div>
+        <p class="case-stats" id="caseStats"></p>
+      </div>
+      <p class="prompt" id="casePrompt"></p>
+      <div class="expect"><span data-i18n="expectedCols">Expected columns:</span> <span class="v" id="caseCols"></span> · <span class="v" id="caseOrder"></span> <span class="worth" id="caseWorth"></span></div>
+
+      <div class="editor">
+        <div class="lights" id="lights" aria-hidden="true"></div>
+        <div class="ce">
+          <pre class="ce-hl" aria-hidden="true" translate="no"></pre>
+          <label for="sql" class="sr" data-i18n="sqlLabel">SQL query</label>
+          <textarea id="sql" class="ce-input" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="SELECT …" translate="no"></textarea>
+          <ul class="ce-pop" id="sqlSuggest" role="listbox" hidden></ul>
+        </div>
+        <div class="toolbar">
+          <button class="primary" id="submitBtn" type="button" data-i18n="submit">Submit answer</button>
+          <button class="secondary" id="tryBtn" type="button" disabled data-i18n="try">Try</button>
+          <div class="hints">
+            <button class="ghost" id="hintsBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="hintsMenu"><span data-i18n="hints">Hints</span> <span aria-hidden="true">▾</span></button>
+            <div class="hints-menu" id="hintsMenu" hidden>
+              <button id="hintBtn" type="button" data-i18n="hintFree">Hint 1 · free</button>
+              <button id="hint2Btn" type="button" data-i18n="hint2">Hint 2</button>
+            </div>
+          </div>
+          <button class="ghost" id="reviewBtn" type="button" hidden data-i18n="reviewBtn">Explanation and solution</button>
+          <button class="ghost format-btn" id="formatBtn" type="button" data-i18n="formatBtn">Format</button>
+        </div>
+      </div>
+      <p class="try-note" id="tryNote"></p>
+      <p class="kbd" data-i18n="kbd">Ctrl/⌘ + Enter to try · Ctrl + Space for suggestions · Alt/⌥ + ↑ ↓ to change challenge · Shift + Alt + F to format</p>
+
+      <div id="verdict" class="verdict info" role="status" aria-live="polite"><span class="mark">…</span><div><p></p></div></div>
+      <details class="history" id="history" hidden>
+        <summary id="historySummary"></summary>
+        <ol class="history-list" id="historyList"></ol>
+      </details>
+      <div id="hint" class="reveal" hidden><span class="label" data-i18n="hint">Hint</span><p id="hintText"></p></div>
+      <div id="hint2Confirm" class="reveal confirm" hidden>
+        <p id="hint2ConfirmText"></p>
+        <div class="row"><button type="button" class="primary" id="hint2Yes" data-i18n="unlock">Unlock</button><button type="button" id="hint2No" data-i18n="cancel">Cancel</button></div>
+      </div>
+      <div id="hint2" class="reveal" hidden><span class="label" data-i18n="hint2Title">Second hint</span><p id="hint2Text"></p><p class="note" id="hint2Note"></p></div>
+      <div id="review" class="reveal review" hidden>
+        <span class="label" data-i18n="reviewTitle">Why it works</span>
+        <p id="reviewText"></p>
+        <span class="label" data-i18n="refSolution">Reference solution</span>
+        <pre id="reviewSql" translate="no"></pre>
+        <div><button id="useSol" type="button" data-i18n="copyToEditor">Copy to editor</button></div>
+      </div>
+
+      <div class="results" id="results" hidden>
+        <div class="results-head" id="resultsHead"></div>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="resultsHead"><table id="resultsTable" translate="no"></table></div>
+      </div>
+    </article>
+    </div>
+  </section>
+
+  <!-- Leaderboard -->
+  <section class="panel" id="panel-leaderboard" role="tabpanel" aria-labelledby="tab-leaderboard" hidden>
+    <div class="board-main">
+    <div class="board-head">
+      <h2 id="boardTitle" data-i18n="tabLeaderboard">Leaderboard</h2>
+      <div class="seg" id="boardKind" role="group" data-i18n-aria="boardKindLabel" aria-label="Show">
+        <button type="button" data-kind="players" aria-pressed="true" data-i18n="kindPlayers">Players</button>
+        <button type="button" data-kind="teams" aria-pressed="false" data-i18n="kindTeams">Teams</button>
+      </div>
+    </div>
+    <div class="summary" id="summary" hidden></div>
+    <p class="board-updated" id="boardUpdated"></p>
+    <div class="table-scroll board">
+      <table>
+        <thead id="boardHead"></thead>
+        <tbody id="boardBody"><tr><td colspan="5" class="empty" data-i18n="loading">Loading…</td></tr></tbody>
+      </table>
+    </div>
+    </div>
+    <aside class="board-side">
+      <h3 data-i18n="rulesTitle">How scoring works</h3>
+      <ul class="rules" data-i18n-html="rules"></ul>
+    </aside>
+  </section>
+
+  <!-- Teams and classes -->
+  <section class="panel" id="panel-groups" role="tabpanel" aria-labelledby="tab-groups" hidden>
+    <div class="guest" id="groupsGuest">
+      <p data-i18n="groupsGuest">Teams and classes are for players. Join the season to create one or to join with a code.</p>
+      <div><button type="button" class="primary" data-join data-i18n="joinCta">Join the season</button></div>
+    </div>
+
+    <div class="card" id="teamCard" hidden>
+      <h2 data-i18n="teamTitle">Your team</h2>
+      <div id="teamView" hidden>
+        <div class="team-line"><span class="team-name" id="teamName"></span><span class="muted" id="teamCount"></span></div>
+        <ul class="members" id="teamMembers"></ul>
+        <div class="code-line"><span data-i18n="inviteCode">Invite code</span> <span class="code" id="teamCode"></span> <button type="button" id="teamCopy" data-i18n="copy">Copy</button></div>
+        <p class="muted" data-i18n="teamRule">Each challenge counts once for the team, from the moment the first member solves it while on the team.</p>
+        <div><button type="button" class="linkish" id="teamLeave" data-i18n="leaveTeam">Leave the team</button></div>
+      </div>
+      <div id="teamForms">
+        <p data-i18n="teamIntro">Play as a team of up to four. Create one and share the code, or join with a code from a teammate.</p>
+        <form id="teamCreate" class="form-row" autocomplete="off">
+          <label class="sr" for="teamNameInput" data-i18n="teamNamePh">Team name</label>
+          <input type="text" id="teamNameInput" maxlength="30" data-i18n-placeholder="teamNamePh" placeholder="Team name" required>
+          <button type="submit" class="primary" data-i18n="createTeam">Create team</button>
+        </form>
+        <form id="teamJoin" class="form-row" autocomplete="off">
+          <label class="sr" for="teamCodeInput" data-i18n="teamCodePh">Team code</label>
+          <input type="text" id="teamCodeInput" spellcheck="false" autocapitalize="characters" maxlength="12" data-i18n-placeholder="teamCodePh" placeholder="Team code" required>
+          <button type="submit" data-i18n="joinTeam">Join team</button>
+        </form>
+      </div>
+      <div class="form-msg" id="teamMsg" role="alert"></div>
+    </div>
+
+    <div class="card" id="classCard" hidden>
+      <h2 data-i18n="classesTitle">Classes</h2>
+      <p data-i18n="classIntro">A class has its own leaderboard. Teachers create one and share the code; the teacher also sees which challenges each student solved or got stuck on.</p>
+      <div class="class-list" id="classList"></div>
+      <div class="class-forms">
+        <form id="classJoin" class="form-row" autocomplete="off">
+          <label class="sr" for="classCodeInput" data-i18n="classCodePh">Class code</label>
+          <input type="text" id="classCodeInput" spellcheck="false" autocapitalize="characters" maxlength="12" data-i18n-placeholder="classCodePh" placeholder="Class code" required>
+          <button type="submit" data-i18n="joinClass">Join class</button>
+        </form>
+        <form id="classCreate" class="form-row" autocomplete="off">
+          <label class="sr" for="classNameInput" data-i18n="classNamePh">New class name</label>
+          <input type="text" id="classNameInput" maxlength="40" data-i18n-placeholder="classNamePh" placeholder="New class name" required>
+          <button type="submit" data-i18n="createClass">Create class</button>
+        </form>
+      </div>
+      <div class="form-msg" id="classMsg" role="alert"></div>
+
+      <div class="class-view" id="classView" hidden>
+        <div class="team-line"><span class="team-name" id="classTitle"></span></div>
+        <div class="code-line"><span data-i18n="inviteCode">Invite code</span> <span class="code" id="classCode"></span> <button type="button" id="classCopy" data-i18n="copy">Copy</button></div>
+        <p class="muted" id="classRole"></p>
+        <h3 data-i18n="classLeaderboard">Class leaderboard</h3>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>#</th><th data-i18n="colAlias">Alias</th><th class="num" data-i18n="colSolved">Solved</th><th class="num" data-i18n="colPoints">Points</th><th class="num" data-i18n="colAttempts">Attempts</th></tr></thead>
+            <tbody id="classBoard"></tbody>
+          </table>
+        </div>
+        <div id="classProgress" hidden>
+          <h3 id="progressHead" data-i18n="progressTitle">Who got stuck where</h3>
+          <p class="muted legend" data-i18n-html="progressLegend"></p>
+          <div class="table-scroll progress-scroll" tabindex="0" role="region" aria-labelledby="progressHead"><table class="progress-grid" id="progressTable"></table></div>
+        </div>
+        <div><button type="button" class="linkish" id="classLeave" data-i18n="leaveClass">Leave this class</button></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <a href="/about/" id="aboutLink" data-i18n="aboutLink">About Frostvale SQL</a>
+    <span><span data-i18n="madeBy">Made by</span> <a href="https://github.com/KanuSaru" rel="noopener">KanuSaru</a> · <a href="https://github.com/KanuSaru/frostvale-sql" rel="noopener" data-i18n="source">Source on GitHub</a></span>
+  </footer>
+</div>
+
+<script src="/config.js"></script>
+<script src="/js/i18n.js"></script>
+<script src="/js/sqlrunner.js"></script>
+<script src="/js/editor.js"></script>
+<script src="/js/format.js"></script>
+<script src="/js/diagram.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/pwa.js" defer></script>
+</body>
+</html>

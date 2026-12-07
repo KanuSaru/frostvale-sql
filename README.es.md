@@ -4,7 +4,7 @@
 
 [English](README.md) · **Español**
 
-**[Juega en frostvale.erickdonado.com](https://frostvale.erickdonado.com/?lang=es)** (el servidor se duerme cuando nadie juega, así que la primera visita puede tardar hasta un minuto)
+**[Juega en frostvale.erickdonado.com](https://frostvale.erickdonado.com/es/)** (el servidor se duerme cuando nadie juega, así que la primera visita puede tardar hasta un minuto)
 
 Un reto de SQL navideño: 15 retos en el taller de Santa (duendes, juguetes, pedidos, renos y rutas del trineo), de un `SELECT` básico a `WITH RECURSIVE`, con clasificación en vivo, equipos y clases. Se juega cada año del **1 de diciembre a las 00:00 al 1 de enero a las 00:00, hora de Colombia (UTC−5)**. Funciona completo en inglés y en español, base de datos incluida.
 
@@ -26,11 +26,11 @@ Un reto de SQL navideño: 15 retos en el taller de Santa (duendes, juguetes, ped
 - **Retroalimentación.** Las respuestas incorrectas dicen qué falla sin revelar la respuesta: filas que faltan, filas de más, repetidas, columnas en otro orden, filas distintas o el orden. La página además marca en el resultado del jugador las filas repetidas, la primera fila fuera de lugar o las columnas de más.
 - **Después de resolver.** El jugador ve una explicación del concepto y una solución de referencia.
 - **Equipos.** Hasta cuatro jugadores (`TEAM_MAX_SIZE`) comparten un código. El equipo suma cada reto una vez, desde que lo resuelve un integrante estando en el equipo.
-- **Enlaces a un reto.** `#challenges/7` abre el reto 7, así puedes compartir un enlace directo a él. Alt+↑ y Alt+↓ (⌥ en Mac) pasan de un reto a otro.
+- **Enlaces a un reto.** `/es/challenges/7/` abre el reto 7 (y `/challenges/7/` en inglés), así puedes compartir un enlace directo a él; `/es/leaderboard/` y `/es/groups/` abren esas pestañas. Los enlaces antiguos con `#challenges/7` siguen funcionando. Alt+↑ y Alt+↓ (⌥ en Mac) pasan de un reto a otro.
 - **Clases.** Cualquiera puede crear una clase, para un curso, un club o un grupo de amigos, y compartir el código. Los miembros ven la clasificación de la clase; quien la creó además ve una tabla de quién resolvió cada reto, quién se atascó y quién usó la pista 2. Sirve durante la temporada y después, como práctica.
 - **Calentamiento.** Quien entra por primera vez recibe tres pasos con Probar (correr una consulta, ver un error, contar filas) antes del reto 1. No da puntos y se puede saltar.
 - **Ayudas del editor.** Formatear (Shift+Alt+F) ordena la consulta por cláusulas, y cada reto guarda en el navegador tus últimos 10 envíos, listos para volver a cargarlos.
-- **Instalable, y Probar funciona sin conexión.** El sitio es una PWA. Sin conexión abre la temporada de la última visita, así que Probar sigue funcionando; enviar y la clasificación necesitan el servidor.
+- **Instalable, y Probar funciona sin conexión.** El sitio es una PWA. Sin conexión abre la temporada de la última visita, así que Probar sigue funcionando, y la página Acerca de también abre; enviar y la clasificación necesitan el servidor.
 - **Guía rápida de SQL.** Junto al editor: ejemplos desde `WHERE` hasta funciones de ventana y `WITH RECURSIVE`, que pasan al editor con un clic.
 - **Tarjeta para compartir.** El jugador puede descargar o compartir una imagen con su alias, retos resueltos, puntos, puesto e insignias. Al cerrar la temporada se vuelve un resumen con el puesto final y el reto más difícil que resolvió.
 - **Competencia.** Insignias (primero en resolver, al primer intento, nivel completo, todos los retos, sin segundas pistas), clasificación en vivo que marca quién subió, porcentaje de acierto por reto, progreso por nivel y clasificación final con podio y estadísticas.
@@ -41,7 +41,7 @@ Un reto de SQL navideño: 15 retos en el taller de Santa (duendes, juguetes, ped
 
 - La interfaz, los enunciados, las pistas, las explicaciones y los mensajes del servidor están en inglés (por defecto) y en español. El nombre del proyecto queda en inglés en los dos.
 - **Cada idioma tiene su propia base de datos.** Las mismas filas y las mismas respuestas, traducidas: en inglés se consulta `elves`, `toys` y `'Frozen Lake'`; en español, `duendes`, `juguetes` y `'Lago Helado'`. Cada envío indica para qué idioma se escribió y se califica contra la respuesta de ese idioma.
-- Con `?lang=es` en la URL el sitio se abre en español. Los mensajes del servidor siguen `?lang=` o `Accept-Language`, y si no, quedan en inglés.
+- El sitio en español vive bajo `/es/`, como erickdonado.com (los enlaces antiguos con `?lang=es` siguen funcionando). Los mensajes del servidor siguen `?lang=` o `Accept-Language`, y si no, quedan en inglés.
 
 ## Cada diciembre
 
@@ -81,7 +81,7 @@ Su **clave de respuestas** es privada y nunca va al repositorio: `backend/privat
 
 `checks` es opcional: consultas extra que califican las pruebas, como otras soluciones correctas o respuestas incorrectas con la retroalimentación que deberían recibir (`order`, `missing_rows`, `hidden_mismatch`…). Van aquí y no en las pruebas, para que ninguna respuesta quede en el repositorio.
 
-Para una temporada nueva, agrega una carpeta con retos nuevos y su clave de respuestas, y corre las pruebas. Verifican que todo esté traducido, que los dos idiomas tengan las mismas filas, que cada respuesta de referencia devuelva filas y cambie entre los datos visibles y los ocultos, y que ningún orden esperado dependa de empates. Luego corre `python tools/seo/make_seo.py`, que reescribe las fechas y los temas de la temporada en `docs/llms.txt` y en los datos estructurados de la página (`test_seo.py` falla hasta que lo hagas), y actualiza `SEASON_SECRETS`. El sitio abre la temporada activa, o la próxima, o la más reciente; cuando hay más de una aparece un selector.
+Para una temporada nueva, agrega una carpeta con retos nuevos y su clave de respuestas, y corre las pruebas. Verifican que todo esté traducido, que los dos idiomas tengan las mismas filas, que cada respuesta de referencia devuelva filas y cambie entre los datos visibles y los ocultos, y que ningún orden esperado dependa de empates. Luego corre `python tools/pages/make_pages.py`, que reescribe las fechas, los niveles y los temas de la temporada en las páginas, las páginas Acerca de, `docs/llms.txt` y los datos estructurados (`test_pages.py` falla hasta que lo hagas), y actualiza `SEASON_SECRETS`. El sitio abre la temporada activa, o la próxima, o la más reciente; cuando hay más de una aparece un selector.
 
 En los datos ocultos, conserva los nombres, lugares e ids que menciona un enunciado (aquí el Gran Duende Bartolomé, Pícara, el Polo Norte y el Lago Helado), para que una consulta que los busque siga siendo correcta.
 
@@ -100,15 +100,18 @@ backend/
     config.py    variables de entorno
   seasons/       una carpeta por temporada (pública)
   private/       claves de respuestas (ignoradas por git)
-  tests/         test_core.py (biblioteca estándar), test_api.py y test_seo.py (pytest)
+  tests/         test_core.py (biblioteca estándar), test_api.py y test_pages.py (pytest)
   pack_secrets.py
 docs/            el sitio: index.html, styles.css, config.js, js/ (app, editor, diagrama, motor SQL, i18n),
+                 una copia generada de index.html por dirección (es/, challenges/N/, leaderboard/, groups/),
+                 about/ y es/about/ (páginas simples sobre el juego),
                  vendor/sql.js, fonts/, los íconos y og.png (la vista previa del enlace)
                  manifest.webmanifest y sw.js (instalable, Probar funciona sin conexión)
                  robots.txt, sitemap.xml y llms.txt (para buscadores y asistentes de IA)
 e2e/             prueba en navegador contra el API real
 tools/og/        el generador de la vista previa del enlace (python tools/og/make_og.py)
-tools/seo/       llms.txt y los datos estructurados, a partir de la temporada (python tools/seo/make_seo.py)
+tools/pages/     escribe las páginas de arriba, llms.txt, el sitemap y los datos estructurados a partir de index.html,
+                 i18n.js y la temporada: córrelo de nuevo si cambias alguno (python tools/pages/make_pages.py)
 tools/icons/     los íconos de la app (python tools/icons/make_icons.py)
 ```
 
@@ -130,7 +133,7 @@ En otra terminal:
 cd docs && python -m http.server 5500
 ```
 
-Abre http://localhost:5500. En `localhost` el sitio apunta solo a `http://127.0.0.1:8000`. Para la prueba en navegador: `pip install playwright && python -m playwright install chromium && python e2e/test_site.py`. La revisión de accesibilidad se corre igual: `python e2e/test_a11y.py`.
+Abre http://localhost:5500 (en español, http://localhost:5500/es/). En `localhost` el sitio apunta solo a `http://127.0.0.1:8000`. Para la prueba en navegador: `pip install playwright && python -m playwright install chromium && python e2e/test_site.py`. La revisión de accesibilidad se corre igual: `python e2e/test_a11y.py`.
 
 ## Desplegar
 
@@ -157,7 +160,7 @@ Los límites de uso se guardan en la base de datos, así que se mantienen entre 
 
 1. Pon la URL de Render en `docs/config.js`.
 2. En GitHub: **Settings → Pages → Deploy from a branch**, rama `main`, carpeta `/docs`.
-3. El sitio queda en `https://kanusaru.github.io/frostvale-sql/`. Para servirlo desde un dominio propio, crea un registro `CNAME` que apunte a `<usuario>.github.io`, escribe el dominio en **Settings → Pages → Custom domain** y agrégalo a `ALLOWED_ORIGINS` en Render. Este está en `https://frostvale.erickdonado.com`.
+3. Sírvelo desde un dominio propio: sus direcciones y archivos empiezan en `/` (`/challenges/3/`, `/es/`, `/styles.css`), así que no funciona bajo `https://<usuario>.github.io/frostvale-sql/`. Crea un registro `CNAME` que apunte a `<usuario>.github.io`, escribe el dominio en **Settings → Pages → Custom domain** (queda guardado en `docs/CNAME`) y agrégalo a `ALLOWED_ORIGINS` en Render. Este está en `https://frostvale.erickdonado.com`.
 
 ### 3. Integración continua
 

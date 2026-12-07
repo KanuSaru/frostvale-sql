@@ -2,7 +2,7 @@
   "ci": {
     "collect": {
       "staticDistDir": "./docs",
-      "url": ["http://localhost/index.html"],
+      "url": ["http://localhost/index.html", "http://localhost/about/index.html"],
       "numberOfRuns": 3,
       "settings": {
         "preset": "desktop",

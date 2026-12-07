@@ -21,9 +21,25 @@ const store = {
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-// ---------- language ----------
-const urlLang = new URLSearchParams(location.search).get("lang");
-let lang = LANGS.includes(urlLang) ? urlLang : (LANGS.includes(store.get(KEYS.lang, "")) ? store.get(KEYS.lang, "") : "en");
+// ---------- address and language ----------
+// Addresses work like erickdonado.com's: English at the root, Spanish under /es/, one folder per view, each a real
+// page (tools/pages/make_pages.py writes them): /, /challenges/7/, /leaderboard/, /groups/, and /es/… for each.
+// Older links still open: #challenges/7, #leaderboard and ?lang=es are read on arrival and rewritten.
+const TABS = ["challenges", "leaderboard", "groups"];
+function readAddress() {
+  const parts = location.pathname.replace(/index\.html$/, "").split("/").filter(Boolean);
+  const es = parts[0] === "es", rest = es ? parts.slice(1) : parts;
+  let tab = TABS.includes(rest[0]) ? rest[0] : null;
+  let challenge = tab === "challenges" && /^\d+$/.test(rest[1] || "") ? +rest[1] - 1 : null;
+  const old = /^#(challenges)\/(\d+)$|^#(leaderboard|groups)$/.exec(location.hash);
+  if (old) { tab = old[1] || old[3]; challenge = old[2] ? +old[2] - 1 : null; }
+  if (tab === "challenges" && challenge === null) tab = null; // /challenges/ on its own is the home view
+  const asked = new URLSearchParams(location.search).get("lang");
+  return { lang: es ? "es" : LANGS.includes(asked) ? asked : null, tab, challenge };
+}
+const arrival = readAddress();
+// An address under /es/ (or an old ?lang=) decides; otherwise the language picked last time, then English.
+let lang = arrival.lang || (LANGS.includes(store.get(KEYS.lang, "")) ? store.get(KEYS.lang, "") : "en");
 
 function t(key, params = {}) {
   const table = window.I18N[lang] || window.I18N.en;
@@ -83,20 +99,14 @@ function applyStatic() {
   document.querySelectorAll("[data-i18n-aria]").forEach(el => { el.setAttribute("aria-label", t(el.dataset.i18nAria)); });
   document.querySelectorAll(".lang-switch button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
   $("motionBtn").title = t($("motionBtn").dataset.i18nAria);
-  // For search engines: the description and the canonical URL follow the language. index.html has no canonical
-  // of its own, because one HTML file serves both / and /?lang=es; Google reads the one set here when it renders.
   document.querySelector('meta[name="description"]').content = t("metaDescription");
-  let canonical = document.querySelector('link[rel="canonical"]');
-  if (!canonical) { canonical = document.createElement("link"); canonical.rel = "canonical"; document.head.append(canonical); }
-  canonical.href = SITE_URL + "/" + (lang === "es" ? "?lang=es" : "");
+  $("aboutLink").href = lang === "es" ? "/es/about/" : "/about/";
 }
 
 function setLang(next) {
   if (!LANGS.includes(next) || next === lang) return;
   lang = next;
   store.set(KEYS.lang, lang);
-  const url = new URL(location.href);
-  if (url.searchParams.has("lang")) { url.searchParams.set("lang", lang); history.replaceState(null, "", url); }
   applyStatic();
   renderSeasonPicker();
   renderPlayer();
@@ -106,7 +116,7 @@ function setLang(next) {
   renderGroups();
   renderWarmup();
   tick();
-  setTitle();
+  syncView(); // the title, and the address moves to or from /es/
 }
 document.querySelectorAll(".lang-switch button").forEach(b => { b.onclick = () => setLang(b.dataset.lang); });
 
@@ -166,7 +176,7 @@ async function loadSeason(id, copy = null) {
   stats = data.stats;
   clockOffset = copy ? 0 : Date.parse(data.season.now) - Date.now();
   lastStateSeen = seasonState();
-  const linked = firstSeasonLoad ? hashChallenge() : null; // a #challenges/N link, on arrival only
+  const linked = firstSeasonLoad && arrival.tab === "challenges" ? arrival.challenge : null; // a link to one, on arrival only
   firstSeasonLoad = false;
   current = Math.max(0, Math.min(linked !== null ? linked : (store.get(KEYS.current, {})[sid] || 0), challenges.length - 1));
   boards.players = boards.teams = null;
@@ -341,7 +351,7 @@ async function drawShareCard() {
     }
   }
   g.globalAlpha = 1;
-  const icon = new Image(); icon.src = "favicon.svg";
+  const icon = new Image(); icon.src = "/favicon.svg";
   try { await icon.decode(); g.drawImage(icon, W - 88 - 120, 72, 120, 120); } catch (e) {}
   g.textBaseline = "alphabetic";
   g.fillStyle = css("--gold"); g.font = 'italic 400 38px "IM Fell English"';
@@ -575,7 +585,7 @@ function loadChallenge(i) {
   updateChallengeState();
   renderLevels();
   renderHistory();
-  if (!panel("challenges").hidden) { setHash("challenges/" + (current + 1)); setTitle(); }
+  if (!panel("challenges").hidden) syncView();
 }
 
 function renderTable(target, columns, rows, total) {
@@ -1171,31 +1181,34 @@ $("classLeave").onclick = () => confirmTwice($("classLeave"), "leaveClass", "lea
   catch (err) { groupError("classMsg", err); }
 });
 
-// ---------- tabs ----------
-// The hash holds the tab, and for challenges the open one too: #challenges/7.
-const TABS = ["challenges", "leaderboard", "groups"];
-const panel = name => $("panel-" + name); // ids differ from the hash names, so a link never jumps the page
-function hashChallenge() {
-  const m = /^#challenges\/(\d+)$/.exec(location.hash);
-  return m ? +m[1] - 1 : null;
+// ---------- tabs and the address ----------
+const panel = name => $("panel-" + name); // ids differ from the tab names, so an old #link never jumps the page
+function addressOf(name) {
+  const base = lang === "es" ? "/es/" : "/";
+  if (name === "challenges") return challenges.length ? `${base}challenges/${current + 1}/` : null;
+  return name ? `${base}${name}/` : base;
 }
-function setHash(h) {
-  if (location.hash !== "#" + h) history.replaceState(null, "", location.pathname + location.search + "#" + h);
-}
-// The view a visitor lands on keeps the site's own title, which is also what search engines index; once they
-// move to another challenge or tab (or arrive by a #link), the title names what's on screen.
-let landing = location.hash ? "" : null, moved = false;
-function setTitle() {
+// The view a visitor lands on keeps the site's own address and title, which is also what search engines index.
+// Once they move to another challenge or tab, or if they came by a link to one, both name what's on screen.
+let landing = arrival.tab ? "" : null, moved = false;
+let opened = location.href; // the address the page shows: openAddress() skips events for it
+function syncView() {
   const name = TABS.find(id => !panel(id).hidden);
   const c = challenges.length ? cur() : null;
   const view = name === "challenges" ? (c ? `challenges/${sid}/${current}` : null) : name;
-  // Without a #link a visit lands on a challenge, so another tab, even before the season loads, is a move.
+  // Without a link to a view a visit lands on a challenge, so another tab, even before the season loads, is a move.
   if (view !== null && view !== landing) {
     if (landing === null && name === "challenges") landing = view;
     else moved = true;
   }
-  const page = !moved && landing !== "" ? "" : name === "challenges" ? (c && !season.locked ? L(c.title) : "") : t(name === "leaderboard" ? "tabLeaderboard" : "tabGroups");
+  const named = moved || landing === "";
+  const page = !named ? "" : name === "challenges" ? (c && !season.locked ? L(c.title) : "") : t(name === "leaderboard" ? "tabLeaderboard" : "tabGroups");
   document.title = page ? `${page} – Frostvale SQL` : t("pageTitle");
+  const address = addressOf(named ? name : ""); // null for a challenge before the season loads: leave it
+  if (!address) return;
+  if (location.pathname + location.search + location.hash !== address) history.replaceState(null, "", address);
+  opened = location.href;
+  document.querySelector('link[rel="canonical"]').href = SITE_URL + address;
 }
 function showTab(name) {
   name = String(name || "").split("/")[0];
@@ -1208,9 +1221,7 @@ function showTab(name) {
   });
   if (name === "leaderboard") loadBoard();
   if (name === "challenges" && editor) editor.refresh();
-  // Before the season loads, leave the hash alone: loadChallenge writes #challenges/N.
-  if (!(name === "challenges" && !challenges.length)) setHash(name === "challenges" ? "challenges/" + (current + 1) : name);
-  setTitle();
+  syncView();
 }
 TABS.forEach(id => { $("tab-" + id).onclick = () => showTab(id); });
 document.querySelector(".tabs").addEventListener("keydown", e => {
@@ -1223,12 +1234,19 @@ document.querySelector(".tabs").addEventListener("keydown", e => {
   showTab(id);
   $("tab-" + id).focus();
 });
-window.addEventListener("hashchange", () => {
-  const i = hashChallenge(); // read it before showTab writes the current one back
-  if (i !== null && challenges.length && i !== current) current = Math.max(0, Math.min(i, challenges.length - 1));
-  showTab(location.hash.slice(1));
-  if (i !== null && challenges.length) loadChallenge(current);
-});
+// Back and Forward within the page, and an old #link typed into the address bar (browsers fire both events
+// for that one, hence the check): open what the address names, which then becomes the new kind.
+function openAddress() {
+  if (location.href === opened) return;
+  const to = readAddress();
+  moved = true;
+  if (to.challenge !== null && challenges.length) current = Math.max(0, Math.min(to.challenge, challenges.length - 1));
+  showTab(to.tab || "challenges");
+  if (to.challenge !== null && challenges.length) loadChallenge(current);
+  opened = location.href;
+}
+window.addEventListener("popstate", openAddress);
+window.addEventListener("hashchange", openAddress);
 // "Skip to the challenge" and "Join the season" buttons
 document.querySelector(".skip").addEventListener("click", e => {
   e.preventDefault();
@@ -1262,7 +1280,7 @@ async function boot() {
   });
   applyStatic();
   setCompact();
-  showTab(location.hash.slice(1) || "challenges");
+  showTab(arrival.tab || "challenges");
   if (!API) { fatal(t("noApi")); return; }
   const waking = setTimeout(() => { $("countdown").textContent = t("waking"); }, 4000);
   try {

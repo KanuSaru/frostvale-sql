@@ -3,13 +3,25 @@
   <url>
     <loc>https://frostvale.erickdonado.com/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://frostvale.erickdonado.com/"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://frostvale.erickdonado.com/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://frostvale.erickdonado.com/es/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://frostvale.erickdonado.com/"/>
   </url>
   <url>
-    <loc>https://frostvale.erickdonado.com/?lang=es</loc>
+    <loc>https://frostvale.erickdonado.com/es/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://frostvale.erickdonado.com/"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://frostvale.erickdonado.com/?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://frostvale.erickdonado.com/es/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://frostvale.erickdonado.com/"/>
+  </url>
+  <url>
+    <loc>https://frostvale.erickdonado.com/about/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://frostvale.erickdonado.com/about/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://frostvale.erickdonado.com/es/about/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://frostvale.erickdonado.com/about/"/>
+  </url>
+  <url>
+    <loc>https://frostvale.erickdonado.com/es/about/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://frostvale.erickdonado.com/about/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://frostvale.erickdonado.com/es/about/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://frostvale.erickdonado.com/about/"/>
   </url>
 </urlset>

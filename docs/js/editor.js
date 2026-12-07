@@ -129,14 +129,15 @@ window.SVEditor = (function () {
       pop.hidden = false;
       // Stay inside the editor so the toolbar under it is never covered:
       // open below the caret line, or above it when there's more room there, and scroll if needed.
-      const lineH = parseFloat(getComputedStyle(textarea).lineHeight) || 22;
-      const caretTop = caret ? caret.offsetTop : 14;
+      const box = getComputedStyle(textarea);
+      const lineH = parseFloat(box.lineHeight) || 22;
+      const caretTop = caret ? caret.offsetTop : parseFloat(box.paddingTop) || 14; // the first line, under the lights
       const below = root.clientHeight - (caretTop + lineH) - 6;
       const above = caretTop - 6;
       pop.style.maxHeight = "none";
       const natural = pop.offsetHeight;
       const maxLeft = Math.max(0, root.clientWidth - pop.offsetWidth - 8);
-      pop.style.left = Math.min(caret ? caret.offsetLeft : 16, maxLeft) + "px";
+      pop.style.left = Math.min(caret ? caret.offsetLeft : parseFloat(box.paddingLeft) || 16, maxLeft) + "px";
       if (below >= Math.min(natural, 120) || below >= above) {
         pop.style.maxHeight = Math.max(56, below) + "px";
         pop.style.top = (caretTop + lineH) + "px";

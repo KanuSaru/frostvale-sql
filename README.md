@@ -26,11 +26,11 @@ A Christmas SQL challenge: 15 challenges set in Santa's workshop (elves, toys, g
 - **Feedback.** Wrong answers say what's off without giving the answer away: missing rows, extra rows, duplicates, columns in the wrong order, rows that differ, or the order. The page also marks the repeated rows, the first row out of place or the extra columns in the player's own result.
 - **After solving.** The player sees an explanation of the concept and a reference solution.
 - **Teams.** Up to four players (`TEAM_MAX_SIZE`) share one code. A team scores each challenge once, from the moment a member solves it while on the team.
-- **Links to a challenge.** `#challenges/7` opens challenge 7, so you can share a link straight to it. Alt+↑ and Alt+↓ (⌥ on a Mac) move between challenges.
+- **Links to a challenge.** `/challenges/7/` opens challenge 7 (and `/es/challenges/7/` in Spanish), so you can share a link straight to it; `/leaderboard/` and `/groups/` open those tabs. Older `#challenges/7` links still work. Alt+↑ and Alt+↓ (⌥ on a Mac) move between challenges.
 - **Classes.** Anyone can create a class, for a course, a club or a group of friends, and share its code. Members get a class leaderboard; whoever created it also gets a grid of who solved or got stuck on each challenge, and who used hint 2. It works during a season and afterwards, for practice.
 - **Warm-up.** A first-time player gets three steps with Try (run a query, see an error, count rows) before challenge 1. No points; it can be skipped.
 - **Editor helpers.** Format (Shift+Alt+F) lays a query out by clause, and each challenge keeps your last 10 submissions in the browser, ready to load again.
-- **Installable, and Try works offline.** The site is a PWA. Without a connection it opens the season from the last visit, so Try still runs; submitting and the leaderboard need the server.
+- **Installable, and Try works offline.** The site is a PWA. Without a connection it opens the season from the last visit, so Try still runs, and the About page opens too; submitting and the leaderboard need the server.
 - **SQL quick reference.** Beside the editor: examples from `WHERE` to window functions and `WITH RECURSIVE`, which go into the editor with a click.
 - **Share card.** Players can download or share an image with their alias, challenges solved, points, rank and badges. After the season it becomes a recap with the final place and the hardest challenge they solved.
 - **Competition.** Badges (first to solve, first try, a level complete, all challenges, no second hints), a live leaderboard that marks who moved up, solve rates per challenge, progress by level, and final standings with podium and season stats.
@@ -41,7 +41,7 @@ A Christmas SQL challenge: 15 challenges set in Santa's workshop (elves, toys, g
 
 - The interface, statements, hints, explanations and server messages exist in English (default) and Spanish. The project name stays in English in both.
 - **Each language has its own database.** Same rows and the same answers, translated: English players query `elves`, `toys` and `'Frozen Lake'`; Spanish players query `duendes`, `juguetes` and `'Lago Helado'`. A submission says which language it was written for and is graded against that language's answer.
-- `?lang=es` in the URL opens the site in Spanish. Server messages follow `?lang=` or `Accept-Language`, and fall back to English.
+- The Spanish site lives under `/es/`, like erickdonado.com (older `?lang=es` links still work). Server messages follow `?lang=` or `Accept-Language`, and fall back to English.
 
 ## Every December
 
@@ -81,7 +81,7 @@ Its **answer key** is private and never goes in the repo: `backend/private/<id>.
 
 `checks` is optional: extra queries the tests grade, such as other correct solutions or wrong answers with the feedback they should get (`order`, `missing_rows`, `hidden_mismatch`…). Keep them here and not in the tests, so no answer ends up in the repo.
 
-To run a new season, add a folder with new challenges and its answer key, then run the tests. They check that every text is translated, that both languages have the same rows, that every reference answer returns rows and differs between the visible and hidden data, and that no expected order depends on ties. Then run `python tools/seo/make_seo.py`, which rewrites the season's dates and topics in `docs/llms.txt` and in the page's structured data (`test_seo.py` fails until you do), and refresh `SEASON_SECRETS`. The site opens the active season, or the next one, or the most recent; a picker appears once there's more than one.
+To run a new season, add a folder with new challenges and its answer key, then run the tests. They check that every text is translated, that both languages have the same rows, that every reference answer returns rows and differs between the visible and hidden data, and that no expected order depends on ties. Then run `python tools/pages/make_pages.py`, which rewrites the season's dates, levels and topics in the pages, the About pages, `docs/llms.txt` and the structured data (`test_pages.py` fails until you do), and refresh `SEASON_SECRETS`. The site opens the active season, or the next one, or the most recent; a picker appears once there's more than one.
 
 Keep the names, places and ids that a statement mentions (here Grand Elf Bartholomew, Vixen, the North Pole and the Frozen Lake) the same in the hidden data, so a query that looks them up stays correct.
 
@@ -100,15 +100,18 @@ backend/
     config.py    environment variables
   seasons/       one folder per season (public)
   private/       answer keys (git-ignored)
-  tests/         test_core.py (standard library), test_api.py and test_seo.py (pytest)
+  tests/         test_core.py (standard library), test_api.py and test_pages.py (pytest)
   pack_secrets.py
 docs/            the site: index.html, styles.css, config.js, js/ (app, editor, diagram, sql runner, i18n),
+                 one generated copy of index.html per address (es/, challenges/N/, leaderboard/, groups/),
+                 about/ and es/about/ (plain pages about the game),
                  vendor/sql.js, fonts/, the icons and og.png (the link preview)
                  manifest.webmanifest and sw.js (installable, Try works offline)
                  robots.txt, sitemap.xml and llms.txt (for search engines and AI assistants)
 e2e/             browser test against the real API
 tools/og/        the link-preview generator (python tools/og/make_og.py)
-tools/seo/       llms.txt and the structured data, from the season (python tools/seo/make_seo.py)
+tools/pages/     writes the pages above, llms.txt, the sitemap and the structured data from index.html,
+                 i18n.js and the season: rerun it after changing any of them (python tools/pages/make_pages.py)
 tools/icons/     the app icons (python tools/icons/make_icons.py)
 ```
 
@@ -130,7 +133,7 @@ In another terminal:
 cd docs && python -m http.server 5500
 ```
 
-Open http://localhost:5500. On `localhost` the site talks to `http://127.0.0.1:8000` automatically. For the browser test: `pip install playwright && python -m playwright install chromium && python e2e/test_site.py`. The accessibility check runs the same way: `python e2e/test_a11y.py`.
+Open http://localhost:5500 (Spanish at http://localhost:5500/es/). On `localhost` the site talks to `http://127.0.0.1:8000` automatically. For the browser test: `pip install playwright && python -m playwright install chromium && python e2e/test_site.py`. The accessibility check runs the same way: `python e2e/test_a11y.py`.
 
 ## Deploy
 
@@ -157,7 +160,7 @@ Rate limits are stored in the database, so they hold across restarts. Any host t
 
 1. Put the Render URL in `docs/config.js`.
 2. On GitHub: **Settings → Pages → Deploy from a branch**, branch `main`, folder `/docs`.
-3. The site goes live at `https://kanusaru.github.io/frostvale-sql/`. To serve it from your own domain, add a `CNAME` record pointing to `<user>.github.io`, set the domain under **Settings → Pages → Custom domain**, and add it to `ALLOWED_ORIGINS` on Render. This one is at `https://frostvale.erickdonado.com`.
+3. Serve it from a domain of its own: its addresses and files start at `/` (`/challenges/3/`, `/es/`, `/styles.css`), so it doesn't work under `https://<user>.github.io/frostvale-sql/`. Add a `CNAME` record pointing to `<user>.github.io`, set the domain under **Settings → Pages → Custom domain** (it's saved in `docs/CNAME`), and add it to `ALLOWED_ORIGINS` on Render. This one is at `https://frostvale.erickdonado.com`.
 
 ### 3. Continuous integration
 

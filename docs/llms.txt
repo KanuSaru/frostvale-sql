@@ -27,7 +27,9 @@ Topics by level:
 ## Links
 
 - [Play in English](https://frostvale.erickdonado.com/): the challenges, leaderboard, teams and classes
-- [Jugar en español](https://frostvale.erickdonado.com/?lang=es): the same site in Spanish
+- [About Frostvale SQL](https://frostvale.erickdonado.com/about/): dates, scoring and questions and answers
+- [Jugar en español](https://frostvale.erickdonado.com/es/): the same site in Spanish
+- [Acerca de Frostvale SQL](https://frostvale.erickdonado.com/es/about/): the About page in Spanish
 - [Source code and documentation](https://github.com/KanuSaru/frostvale-sql): how it works, how to run it, MIT license
 - [Documentación en español](https://github.com/KanuSaru/frostvale-sql/blob/main/README.es.md)
 

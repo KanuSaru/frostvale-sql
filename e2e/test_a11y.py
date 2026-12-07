@@ -123,9 +123,15 @@ def run_viewport(p, width: int, failures: list):
 
     # Spanish, as a new visitor
     es = browser.new_page(viewport={"width": width, "height": 900})
-    es.goto(SITE + "?lang=es")
+    es.goto(SITE + "es/")
     expect(es.locator("#caseTitle")).to_have_text(title(1, "es"))
     check(es, at("Spanish, Challenges"), failures)
+
+    # the About page, in both languages
+    for path, label in (("about/", "About"), ("es/about/", "Spanish, About")):
+        about = browser.new_page(viewport={"width": width, "height": 900})
+        about.goto(SITE + path)
+        check(about, at(label), failures)
 
     browser.close()
 

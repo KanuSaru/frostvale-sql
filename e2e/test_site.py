@@ -417,8 +417,8 @@ def run_head_and_motion():
         expect(page).to_have_url(SITE + "es/about/")
         expect(page.locator("h1")).to_have_text("Acerca de Frostvale SQL")
         page.close()
-        # crawlers keep the address they asked for
-        page = browser.new_page(viewport={"width": 1280, "height": 900}, locale="en-US", user_agent="Mozilla/5.0 (compatible; Googlebot/2.1)")
+        # crawlers keep the address they asked for (here Search Console's live test, which has no "bot" in its name)
+        page = browser.new_page(viewport={"width": 1280, "height": 900}, locale="en-US", user_agent="Mozilla/5.0 (Linux; Android 6.0.1) Chrome/130.0.0.0 Mobile Safari/537.36 (compatible; Google-InspectionTool/1.0;)")
         page.goto(SITE + "es/")
         expect(page.locator("#tab-leaderboard")).to_have_text("Clasificación")
         expect(page).to_have_url(SITE + "es/")

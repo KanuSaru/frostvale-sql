@@ -118,7 +118,7 @@
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(key)); } catch (e) {}
   const want = saved === "es" || saved === "en" ? saved
-    : /bot|crawl|spider|slurp/i.test(navigator.userAgent) ? here
+    : /bot|crawl|spider|slurp|google|bing|yandex|baidu|lighthouse|facebookexternalhit/i.test(navigator.userAgent) ? here
     : (navigator.languages?.length ? navigator.languages : [navigator.language || ""]).map(c => c.slice(0, 2).toLowerCase()).find(c => c === "es" || c === "en") || "en";
   if (want !== here) location.replace(want === "es" ? "/es/about/" : "/about/");
   document.querySelectorAll(".lang-switch a").forEach(a => a.addEventListener("click", () => {

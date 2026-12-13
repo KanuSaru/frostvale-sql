@@ -42,7 +42,7 @@ const arrival = readAddress();
 // browser's first of Spanish and English, else English. Crawlers keep the address: Google renders with an English browser.
 const savedLang = store.get(KEYS.lang, "");
 let lang = LANGS.includes(savedLang) ? savedLang
-  : /bot|crawl|spider|slurp/i.test(navigator.userAgent) ? arrival.lang || "en"
+  : /bot|crawl|spider|slurp|google|bing|yandex|baidu|lighthouse|facebookexternalhit/i.test(navigator.userAgent) ? arrival.lang || "en"
   : (navigator.languages?.length ? navigator.languages : [navigator.language || ""]).map(c => c.slice(0, 2).toLowerCase()).find(c => c === "es" || c === "en") || "en";
 
 function t(key, params = {}) {

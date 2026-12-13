@@ -381,15 +381,19 @@ def run_head_and_motion():
         expect(page).to_have_url(SITE + "challenges/2/")
 
         # Spanish lives under /es/, with its own canonical URL, title and description;
-        # the remembered challenge is a landing too
+        # the remembered challenge is a landing too (for a visitor who chose Spanish before)
+        page.evaluate("localStorage.setItem('frostvale-lang', '\"es\"')")
         page.goto(SITE + "es/")
         expect(page.locator("#caseTitle")).to_have_text(title(2, "es"))
         expect(page).to_have_title("Frostvale SQL: 15 retos de SQL navideños y gratis")
         expect(page).to_have_url(SITE + "es/")
         expect(page.locator(canonical)).to_have_attribute("href", "https://frostvale.erickdonado.com/es/")
         assert page.locator("meta[name=description]").get_attribute("content").startswith("Un reto de SQL")
-        # switching language moves the address to its twin, and an old ?lang= link lands under /es/
+        # switching language moves the address to its twin
         page.goto(SITE + "leaderboard/")
+        expect(page).to_have_url(SITE + "es/leaderboard/")
+        page.click("button[data-lang=en]")
+        expect(page).to_have_url(SITE + "leaderboard/")
         page.click("button[data-lang=es]")
         expect(page).to_have_url(SITE + "es/leaderboard/")
         # the choice is remembered: the English address of a later visit moves to its Spanish twin
@@ -397,9 +401,27 @@ def run_head_and_motion():
         expect(page).to_have_url(SITE + "es/groups/")
         expect(page.locator("#tab-leaderboard")).to_have_text("Clasificación")
         page.click("button[data-lang=en]")
-        page.goto(SITE + "?lang=es")
+        page.goto(SITE + "es/")
+        expect(page).to_have_url(SITE)
+        page.close()
+
+        # a first visit follows the browser: its first language that is Spanish or English, else English
+        for locale, start, lands in (("es-MX", "", "es/"), ("fr-FR", "es/", ""), ("en-US", "es/", "")):
+            page = browser.new_page(viewport={"width": 1280, "height": 900}, locale=locale)
+            page.goto(SITE + start)
+            expect(page).to_have_url(SITE + lands)
+            page.close()
+        # the plain-HTML About page follows the browser too
+        page = browser.new_page(viewport={"width": 1280, "height": 900}, locale="es-ES")
+        page.goto(SITE + "about/")
+        expect(page).to_have_url(SITE + "es/about/")
+        expect(page.locator("h1")).to_have_text("Acerca de Frostvale SQL")
+        page.close()
+        # crawlers keep the address they asked for
+        page = browser.new_page(viewport={"width": 1280, "height": 900}, locale="en-US", user_agent="Mozilla/5.0 (compatible; Googlebot/2.1)")
+        page.goto(SITE + "es/")
+        expect(page.locator("#tab-leaderboard")).to_have_text("Clasificación")
         expect(page).to_have_url(SITE + "es/")
-        page.click("button[data-lang=en]")
         page.close()
 
         # the About page is plain HTML in each language, linked from the footer
@@ -476,6 +498,7 @@ def run_head_and_motion():
             page.wait_for_function("!!navigator.serviceWorker.controller")
             # drop the copy of the app page the visit to / kept: a visit to any other view of the app keeps it again
             page.evaluate("caches.keys().then(ks => Promise.all(ks.map(k => caches.open(k).then(c => c.delete('/')))))")
+            page.evaluate("localStorage.setItem('frostvale-lang', '\"es\"')")  # a visitor who reads it in Spanish
             page.goto(SITE + "es/challenges/3/")
             expect(page.locator("#caseTitle")).to_have_text(title(3, "es"))
             for _ in range(50):
@@ -484,13 +507,15 @@ def run_head_and_motion():
                 page.wait_for_timeout(100)
             else:
                 raise AssertionError("a visit to /es/challenges/3/ didn't keep a copy of the app page for offline use")
-            page.click("button[data-lang=en]")
             context.set_offline(True)
-            for path, heading in (("about/", "About Frostvale SQL"), ("es/about/", "Acerca de Frostvale SQL")):
+            reader = lambda lang: page.evaluate(f"localStorage.setItem('frostvale-lang', '\"{lang}\"')")  # the visitor's language
+            for path, heading, lang in (("about/", "About Frostvale SQL", "en"), ("es/about/", "Acerca de Frostvale SQL", "es")):
+                reader(lang)
                 page.goto(SITE + path)
                 expect(page.locator("h1")).to_have_text(heading)
             page.goto(SITE + "es/challenges/3/")
             expect(page.locator("#tab-leaderboard")).to_have_text("Clasificación")
+            reader("en")
             page.goto(SITE + "leaderboard/")
             expect(page.locator("#tab-leaderboard")).to_have_text("Leaderboard")
             expect(page.locator("#panel-leaderboard")).to_be_visible()

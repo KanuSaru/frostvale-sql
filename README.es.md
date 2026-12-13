@@ -41,7 +41,7 @@ Un reto de SQL navideño: 15 retos en el taller de Santa (duendes, juguetes, ped
 
 - La interfaz, los enunciados, las pistas, las explicaciones y los mensajes del servidor están en inglés (por defecto) y en español. El nombre del proyecto queda en inglés en los dos.
 - **Cada idioma tiene su propia base de datos.** Las mismas filas y las mismas respuestas, traducidas: en inglés se consulta `elves`, `toys` y `'Frozen Lake'`; en español, `duendes`, `juguetes` y `'Lago Helado'`. Cada envío indica para qué idioma se escribió y se califica contra la respuesta de ese idioma.
-- El sitio en español vive bajo `/es/`, como erickdonado.com (los enlaces antiguos con `?lang=es` siguen funcionando). Los mensajes del servidor siguen `?lang=` o `Accept-Language`, y si no, quedan en inglés.
+- El sitio en español vive bajo `/es/`, como erickdonado.com. A cada visitante se le lleva a su idioma: el que eligió antes, si no el primero entre español e inglés de su navegador, y si no inglés; los rastreadores se quedan en la dirección. Los mensajes del servidor siguen `?lang=` o `Accept-Language`, y si no, quedan en inglés.
 
 ## Cada diciembre
 
@@ -133,7 +133,7 @@ En otra terminal:
 cd docs && python -m http.server 5500
 ```
 
-Abre http://localhost:5500 (en español, http://localhost:5500/es/). En `localhost` el sitio apunta solo a `http://127.0.0.1:8000`. Para la prueba en navegador: `pip install playwright && python -m playwright install chromium && python e2e/test_site.py`. La revisión de accesibilidad se corre igual: `python e2e/test_a11y.py`.
+Abre http://localhost:5500 (en español, http://localhost:5500/es/, una vez elegido el español o con el navegador en español). En `localhost` el sitio apunta solo a `http://127.0.0.1:8000`. Para la prueba en navegador: `pip install playwright && python -m playwright install chromium && python e2e/test_site.py`. La revisión de accesibilidad se corre igual: `python e2e/test_a11y.py`.
 
 ## Desplegar
 

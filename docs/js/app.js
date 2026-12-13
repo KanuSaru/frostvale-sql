@@ -38,8 +38,12 @@ function readAddress() {
   return { lang: es ? "es" : LANGS.includes(asked) ? asked : null, tab, challenge };
 }
 const arrival = readAddress();
-// An address under /es/ (or an old ?lang=) decides; otherwise the language picked last time, then English.
-let lang = arrival.lang || (LANGS.includes(store.get(KEYS.lang, "")) ? store.get(KEYS.lang, "") : "en");
+// On arrival a visitor goes to their language (syncView moves the address): the one picked last time, else the
+// browser's first of Spanish and English, else English. Crawlers keep the address: Google renders with an English browser.
+const savedLang = store.get(KEYS.lang, "");
+let lang = LANGS.includes(savedLang) ? savedLang
+  : /bot|crawl|spider|slurp/i.test(navigator.userAgent) ? arrival.lang || "en"
+  : (navigator.languages?.length ? navigator.languages : [navigator.language || ""]).map(c => c.slice(0, 2).toLowerCase()).find(c => c === "es" || c === "en") || "en";
 
 function t(key, params = {}) {
   const table = window.I18N[lang] || window.I18N.en;

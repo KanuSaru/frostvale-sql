@@ -121,15 +121,15 @@ def run_viewport(p, width: int, failures: list):
     check(page, at("share box"), failures)
     page.click("#shareCloseBtn")
 
-    # Spanish, as a new visitor
-    es = browser.new_page(viewport={"width": width, "height": 900})
+    # Spanish, as a new visitor with a Spanish browser
+    es = browser.new_page(viewport={"width": width, "height": 900}, locale="es-ES")
     es.goto(SITE + "es/")
     expect(es.locator("#caseTitle")).to_have_text(title(1, "es"))
     check(es, at("Spanish, Challenges"), failures)
 
     # the About page, in both languages
-    for path, label in (("about/", "About"), ("es/about/", "Spanish, About")):
-        about = browser.new_page(viewport={"width": width, "height": 900})
+    for path, label, locale in (("about/", "About", "en-US"), ("es/about/", "Spanish, About", "es-ES")):
+        about = browser.new_page(viewport={"width": width, "height": 900}, locale=locale)
         about.goto(SITE + path)
         check(about, at(label), failures)
 

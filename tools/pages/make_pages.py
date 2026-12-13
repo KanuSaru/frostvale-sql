@@ -247,6 +247,22 @@ def about_page(template: str, lang: str, S: dict, season: dict) -> str:
     <span>{s['madeBy']} <a href="https://github.com/KanuSaru" rel="noopener">KanuSaru</a> · <a href="{REPO}" rel="noopener">{s['source']}</a></span>
   </footer>
 </div>
+<script>
+// As on the app's pages: the visitor's language is the one chosen before, else the browser's first of Spanish
+// and English, else English; crawlers keep the address. The switch here remembers the choice too.
+(() => {{
+  const key = "frostvale-lang", here = location.pathname.startsWith("/es/") ? "es" : "en";
+  let saved = null;
+  try {{ saved = JSON.parse(localStorage.getItem(key)); }} catch (e) {{}}
+  const want = saved === "es" || saved === "en" ? saved
+    : /bot|crawl|spider|slurp/i.test(navigator.userAgent) ? here
+    : (navigator.languages?.length ? navigator.languages : [navigator.language || ""]).map(c => c.slice(0, 2).toLowerCase()).find(c => c === "es" || c === "en") || "en";
+  if (want !== here) location.replace(want === "es" ? "/es/about/" : "/about/");
+  document.querySelectorAll(".lang-switch a").forEach(a => a.addEventListener("click", () => {{
+    try {{ localStorage.setItem(key, JSON.stringify(a.lang)); }} catch (e) {{}}
+  }}));
+}})();
+</script>
 </body>
 </html>
 """

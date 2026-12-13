@@ -41,7 +41,7 @@ A Christmas SQL challenge: 15 challenges set in Santa's workshop (elves, toys, g
 
 - The interface, statements, hints, explanations and server messages exist in English (default) and Spanish. The project name stays in English in both.
 - **Each language has its own database.** Same rows and the same answers, translated: English players query `elves`, `toys` and `'Frozen Lake'`; Spanish players query `duendes`, `juguetes` and `'Lago Helado'`. A submission says which language it was written for and is graded against that language's answer.
-- The Spanish site lives under `/es/`, like erickdonado.com (older `?lang=es` links still work). Server messages follow `?lang=` or `Accept-Language`, and fall back to English.
+- The Spanish site lives under `/es/`, like erickdonado.com. A visitor is taken to their language: the one they picked before, else their browser's first of Spanish and English, else English; crawlers keep the address. Server messages follow `?lang=` or `Accept-Language`, and fall back to English.
 
 ## Every December
 
@@ -133,7 +133,7 @@ In another terminal:
 cd docs && python -m http.server 5500
 ```
 
-Open http://localhost:5500 (Spanish at http://localhost:5500/es/). On `localhost` the site talks to `http://127.0.0.1:8000` automatically. For the browser test: `pip install playwright && python -m playwright install chromium && python e2e/test_site.py`. The accessibility check runs the same way: `python e2e/test_a11y.py`.
+Open http://localhost:5500 (Spanish at http://localhost:5500/es/, once Spanish is picked or with a browser in Spanish). On `localhost` the site talks to `http://127.0.0.1:8000` automatically. For the browser test: `pip install playwright && python -m playwright install chromium && python e2e/test_site.py`. The accessibility check runs the same way: `python e2e/test_a11y.py`.
 
 ## Deploy
 

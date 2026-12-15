@@ -49,8 +49,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "es": "Tu consulta devuelve {got} columna(s) y se esperan {expected} ({columns}).",
     },
     "column_order": {
-        "en": "The values are right, but the columns are in a different order. Expected: {columns}.",
-        "es": "Los valores son correctos, pero las columnas están en otro orden. Se espera: {columns}.",
+        "en": "The values are right, but the columns are in a different order. Expected: {columns}; yours: {got}.",
+        "es": "Los valores son correctos, pero las columnas están en otro orden. Se espera: {columns}; tu consulta: {got}.",
     },
     "row_count": {
         "en": "Your query returns {got} row(s); the answer has {expected}.",
@@ -77,8 +77,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "es": "Las filas son correctas, pero el orden no. Revisa tu ORDER BY.",
     },
     "hidden_mismatch": {
-        "en": "Right answer on this data, but not on the hidden check data. Compute the result from the tables instead of typing in names, numbers or rows.",
-        "es": "Respuesta correcta con estos datos, pero no con los datos ocultos de verificación. Calcula el resultado a partir de las tablas en vez de escribir nombres, números o filas a mano.",
+        "en": "Right answer on this data, but not on the hidden check data, which has other rows and edge cases. Compute the result from the tables, without typed-in names, numbers or rows, and check limits such as < vs <= or a depth cap.",
+        "es": "Respuesta correcta con estos datos, pero no con los datos ocultos de verificación, que tienen otras filas y casos límite. Calcula el resultado a partir de las tablas, sin escribir nombres, números o filas a mano, y revisa los límites, como < frente a <= o un tope de profundidad.",
     },
     "correct": {
         "en": "Correct!",

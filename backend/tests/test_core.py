@@ -203,6 +203,17 @@ class JudgeTests(unittest.TestCase):
         for v in (order, dup):
             self.assertNotIn("rows", v.params)
 
+    def test_column_order_only_for_whole_columns_swapped(self):
+        """Swapped columns name both orders; values swapped inside some rows are wrong rows, not column order."""
+        ch = {"ordered": True, "columns": {"en": "city, hops", "es": "ciudad, saltos"}}
+        exp = QueryResult(["city", "hops"], [["a", 1], ["b", 2]])
+        swapped = compare(ch, QueryResult(["hops", "city"], [[1, "a"], [2, "b"]]), exp, "en")
+        self.assertEqual((swapped.code, swapped.params), ("column_order", {"columns": "city, hops", "got": "hops, city"}))
+        ch = {"ordered": True, "columns": {"en": "x, y", "es": "x, y"}}
+        exp = QueryResult(["x", "y"], [["a", "b"], ["c", "d"]])
+        mixed = compare(ch, QueryResult(["x", "y"], [["b", "a"], ["c", "d"]]), exp, "en")
+        self.assertEqual(mixed.code, "rows_differ")
+
     def test_errors(self):
         big = biggest_table("en")
         col = big["columns"][0]["name"]

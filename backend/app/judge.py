@@ -14,6 +14,7 @@ turns them into text in the player's language (see i18n.py).
 """
 from __future__ import annotations
 
+import itertools
 import json
 import math
 import sqlite3
@@ -84,8 +85,14 @@ def _key(row) -> str:
     return json.dumps(row, ensure_ascii=False, default=str)
 
 
-def _sorted_row(row) -> list:
-    return sorted(row, key=lambda v: (type(v).__name__, str(v)))
+def _columns_permuted(rows: list, expected: Counter) -> bool:
+    """True if one reordering of the columns, the same for every row, turns rows into the expected ones."""
+    # the width is the challenge's (compare checks it first), so there are at most a few permutations
+    n = len(rows[0])
+    for perm in itertools.permutations(range(n)):
+        if perm != tuple(range(n)) and Counter(_key([r[i] for i in perm]) for r in rows) == expected:
+            return True
+    return False
 
 
 def compare(challenge: dict, got: QueryResult, exp: QueryResult, lang: str) -> Verdict:
@@ -112,8 +119,8 @@ def compare(challenge: dict, got: QueryResult, exp: QueryResult, lang: str) -> V
 
     counts = {"got": len(g), "expected": len(e)}
     if len(g) == len(e):
-        if Counter(_key(_sorted_row(r)) for r in got.rows) == Counter(_key(_sorted_row(r)) for r in exp.rows):
-            return Verdict(False, "column_order", {"columns": challenge["columns"][lang]})
+        if _columns_permuted(got.rows, ce):
+            return Verdict(False, "column_order", {"columns": challenge["columns"][lang], "got": ", ".join(got.columns)})
         wrong = sum((cg - ce).values())
         return Verdict(False, "rows_differ", {"wrong": wrong, "total": len(g)})
     if len(g) > len(e):

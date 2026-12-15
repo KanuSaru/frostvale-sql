@@ -29,7 +29,8 @@ class Database:
         raise NotImplementedError
 
     def tx(self):
-        """Context manager: a transaction exposing query/one/execute."""
+        """Context manager: a transaction exposing query/one/execute. Transactions run one at a time,
+        so a count-then-insert inside one cannot race another (team size, rate limits)."""
         raise NotImplementedError
 
     def close(self) -> None:
@@ -117,6 +118,9 @@ class _PostgresTx:
         return self.conn.execute(_pg(sql), params).rowcount
 
 
+_TX_LOCK = 0x46524F53  # arbitrary app-wide advisory lock key
+
+
 class PostgresDatabase(Database):
     dialect = "postgres"
 
@@ -150,6 +154,8 @@ class PostgresDatabase(Database):
     def tx(self):
         with self._pool.connection() as conn:
             with conn.transaction():
+                # same contract as SQLite's BEGIN IMMEDIATE: one writing transaction at a time, across instances
+                conn.execute("SELECT pg_advisory_xact_lock(%s)", (_TX_LOCK,))
                 yield _PostgresTx(conn)
 
 
